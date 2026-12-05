@@ -162,7 +162,7 @@ static func _plant_trees(w: WorldData, seed: int, surface: PackedInt32Array) -> 
 			if flat:
 				_tree(w, rng, x, surface[x])
 				if forest.get_noise_1d(x) > 0.0:
-					x += rng.randi_range(4, 8)
+					x += rng.randi_range(6, 11)
 				else:
 					x += rng.randi_range(14, 40)
 				continue
@@ -171,14 +171,14 @@ static func _plant_trees(w: WorldData, seed: int, surface: PackedInt32Array) -> 
 
 static func _tree(w: WorldData, rng: RandomNumberGenerator, x: int, ground: int) -> void:
 	w.set_block(Vector2i(x, ground), Blocks.Id.DIRT)  # под стволом нет травы
-	var h := rng.randi_range(4, 7)
+	var h := rng.randi_range(3, 5)
 	var top := ground - h
 	for y in range(top, ground):
 		w.set_block(Vector2i(x, y), Blocks.Id.WOOD)
-	var r := rng.randi_range(2, 3)
-	for dy in range(-r, r / 2 + 1):
-		for dx in range(-r, r + 1):
-			if dx * dx + dy * dy > r * r + 1:
+	# листва по размеру кроны художника: ~5 клеток в ширину, 3 над стволом
+	for dy in range(-3, 1):
+		for dx in range(-2, 3):
+			if absi(dx) == 2 and (dy == -3 or dy == 0):
 				continue
 			var c := Vector2i(x + dx, top + dy)
 			if w.get_block(c) == Blocks.Id.AIR:
