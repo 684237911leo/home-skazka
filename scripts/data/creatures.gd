@@ -47,10 +47,12 @@ static func loot(type: StringName, rng: RandomNumberGenerator) -> Dictionary:
 ## клеток от центра (портала для зомби, героя для остальных), when — night/day/any.
 const SPAWN := {
 	&"zombie": {rate = 4.0, cap = 8, dist = [40, 70], when = &"night", around = &"portal"},
-	&"spider": {rate = 2.0, cap = 6, dist = [20, 40], when = &"any", around = &"hero", min_y = 130},
+	&"spider": {rate = 2.0, cap = 6, dist = [20, 40], when = &"any", around = &"hero", min_y = 130, y_spread = 20},
 	&"animal": {rate = 3.0, cap = 8, dist = [30, 80], when = &"day", around = &"hero",
 		weights = {&"rabbit": 4, &"deer": 2, &"boar": 2, &"bird": 3}},
 }
+## Птица появляется на столько клеток выше земли.
+const BIRD_SPAWN_HEIGHT := 3
 ## Скорость падения: клеток за шаг логики.
 const FALL_PER_STEP := 1
 ## Сколько попыток найти место для появления.

@@ -16,6 +16,8 @@ const WEAPONS := {
 	&"iron_spear": {dmg = 12.0, range = 2.8, cd = 0.8, kind = &"melee"},
 	&"bow": {dmg = 7.0, range = 0.0, cd = 0.9, kind = &"bow", ammo = &"arrow", arrow_speed = 20.0},
 }
+## Ближний удар достаёт цель, если её центр не дальше этого по высоте (клетки).
+const MELEE_HEIGHT := 1.5
 ## Гравитация стрелы (клеток/с²) и сколько она летит максимум.
 const ARROW_GRAVITY := 9.0
 const ARROW_LIFETIME := 3.0

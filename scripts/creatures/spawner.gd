@@ -63,14 +63,14 @@ func _spawn(group: StringName, w: WorldData, ctx: Dictionary, rng: RandomNumberG
 			continue
 		var cell := Vector2i(-1, -1)
 		if group == &"spider":
-			cell = _cave_floor(w, x, rng.randi_range(maxi(s.min_y, int(center.y) - 20), int(center.y) + 20))
+			cell = _cave_floor(w, x, rng.randi_range(maxi(s.min_y, int(center.y) - s.y_spread), int(center.y) + s.y_spread))
 		else:
 			var sy := WorldGenerator.surface_y(w, x)
 			if group == &"animal" and w.get_block(Vector2i(x, sy)) != Blocks.Id.GRASS:
 				continue
 			cell = Vector2i(x, sy - 1)
 			if type == &"bird":
-				cell.y -= 3
+				cell.y -= Creatures.BIRD_SPAWN_HEIGHT
 		if cell.x < 0:
 			continue
 		var c := Creature.new(type, cell)
@@ -83,7 +83,7 @@ func _spawn(group: StringName, w: WorldData, ctx: Dictionary, rng: RandomNumberG
 static func _cave_floor(w: WorldData, x: int, y: int) -> Vector2i:
 	if y < Creatures.SPAWN.spider.min_y:
 		return Vector2i(-1, -1)
-	for yy in range(y, mini(y + 20, w.height - 1)):
+	for yy in range(y, mini(y + Creatures.SPAWN.spider.y_spread, w.height - 1)):
 		var c := Vector2i(x, yy)
 		if w.get_block(c) == Blocks.Id.AIR and Blocks.is_solid(w.get_block(c + Vector2i.DOWN)):
 			if not Light.sky_open(w, c):

@@ -39,7 +39,7 @@ func attack(pos: Vector2, facing: int, bp: Inventory, slot: int, targets: Array,
 			if t.is_dead():
 				continue
 			var d: Vector2 = t.center() - pos
-			if d.x * facing < -0.5 or absf(d.x) > wpn.range or absf(d.y) > 1.5:
+			if d.x * facing < -0.5 or absf(d.x) > wpn.range or absf(d.y) > CombatData.MELEE_HEIGHT:
 				continue
 			res.hits.append(t)
 			if t.hit(dmg, facing):
