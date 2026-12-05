@@ -43,10 +43,12 @@ func setup(horizon_y: float, seed: int, ref_top := 0.0) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed, 77])
 	# Над землёй у старта видно ~190 px мира: горы в середине неба, лес у горизонта.
-	_add_layer(_image_sprite(make_clouds(rng), horizon_y - 300), Vector2(0.05, 0.5), Vector2(-5, 0), Color(0, 0, 0, 0))
-	_add_layer(_image_sprite(make_mountains(seed), horizon_y - 155), Vector2(0.1, 0.8), Vector2.ZERO, MOUNT_HAZE)
-	_add_layer(_image_sprite(make_pines(seed), horizon_y - 140), Vector2(0.22, 0.88), Vector2.ZERO, PINE[0])
-	_add_layer(_image_sprite(make_forest(seed), horizon_y - 112), Vector2(0.4, 0.94), Vector2.ZERO, FOREST_DEEP)
+	_add_layer(_image_sprite(make_clouds(rng), horizon_y - 250), Vector2(0.05, 0.5), Vector2(-5, 0), Color(0, 0, 0, 0))
+	_add_layer(_image_sprite(make_mountains(seed), horizon_y - 132), Vector2(0.1, 0.8), Vector2.ZERO, MOUNT_HAZE)
+	_add_layer(_image_sprite(make_mist(Color("c4e2f6"), 50), horizon_y - 95), Vector2(0.15, 0.84), Vector2.ZERO, Color(0, 0, 0, 0))
+	_add_layer(_image_sprite(make_pines(seed), horizon_y - 128), Vector2(0.22, 0.88), Vector2.ZERO, PINE[0])
+	_add_layer(_image_sprite(make_mist(Color("b2d6ea"), 50), horizon_y - 70), Vector2(0.3, 0.9), Vector2.ZERO, Color(0, 0, 0, 0))
+	_add_layer(_image_sprite(make_forest(seed), horizon_y - 108), Vector2(0.4, 0.94), Vector2.ZERO, FOREST_DEEP)
 
 
 func _image_sprite(img: Image, top: float) -> Sprite2D:
@@ -85,9 +87,20 @@ const MOUNT_SHADE := [Color("4c5596"), Color("5e68a8"), Color("707cb8")]
 const SNOW_LIT := Color("f4f7ff")
 const SNOW_SHADE := Color("b9c5ec")
 const MOUNT_HAZE := Color("8fb8e6")
-const PINE := [Color("3a6a86"), Color("447892"), Color("5a90a4"), Color("335f7c")]
+const PINE := [Color("4a7c98"), Color("5588a2"), Color("6c9eb4"), Color("43718e")]
 const FOREST := [Color("1f4a2e"), Color("2c6236"), Color("3f8040"), Color("5aa04a"), Color("173a26")]
 const FOREST_DEEP := Color("10261a")
+
+
+## Полоса дымки: прозрачная сверху и снизу, плотнее посередине.
+static func make_mist(col: Color, h: int) -> Image:
+	var img := Image.create(REPEAT, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		var t := 1.0 - absf(y / float(h) - 0.55) / 0.55
+		var a := clampf(t, 0.0, 1.0) * 0.42
+		for x in REPEAT:
+			img.set_pixel(x, y, Color(col, a))
+	return img
 
 
 ## Шум по кругу: картинка повторяется по ширине без шва.
@@ -111,7 +124,7 @@ static func make_mountains(seed: int) -> Image:
 	var peaks: Array = []
 	var x := 0.0
 	while x < W:
-		peaks.append([x, rng.randf_range(25, 95), rng.randf_range(0.9, 1.4)])  # x, высота вершины, крутизна
+		peaks.append([x, rng.randf_range(45, 105), rng.randf_range(0.9, 1.4)])  # x, высота вершины, крутизна
 		x += rng.randf_range(45, 100)
 	for px in W:
 		var best := INF
@@ -129,7 +142,7 @@ static func make_mountains(seed: int) -> Image:
 		var snow_line := peak_h + 26.0 + absf(fmod(px * 1.7, 9.0) - 4.5) * 1.6
 		for y in range(maxi(int(top), 0), H):
 			var c: Color
-			if y < snow_line and peak_h < 70.0:
+			if y < snow_line and peak_h < 85.0:
 				c = SNOW_LIT if lit else SNOW_SHADE
 			else:
 				var band := clampi(int((y - top) / 22.0), 0, 2)
@@ -233,6 +246,13 @@ static func _leaf_ball(img: Image, c: Vector2, r: float) -> void:
 				col = FOREST[3]
 			elif lit < -0.3:
 				col = FOREST[1]
+			# фактура листвы: мелкие светлые и тёмные пятна
+			var hsh := (x * 73 + y * 151) % 29
+			if d < r - 1.5:
+				if hsh == 0:
+					col = col.lightened(0.18)
+				elif hsh == 7 or hsh == 13:
+					col = col.darkened(0.18)
 			img.set_pixel(posmod(x, W), y, col)
 
 
@@ -283,7 +303,7 @@ class _Sun:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	func _draw() -> void:
-		var c := Vector2(size.x * 0.24, size.y * 0.13)
+		var c := Vector2(size.x * 0.5, size.y * 0.1)
 		var px := 6.0
 		_disc(c, 13.0, px, Color(1, 0.95, 0.7, 0.10))  # ореол ступенями
 		_disc(c, 10.5, px, Color(1, 0.95, 0.7, 0.14))

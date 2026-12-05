@@ -17,6 +17,7 @@ var _edges: TileMapLayer
 var _deco: TileMapLayer
 var _overhang: TileMapLayer
 var _leaves: TileMapLayer
+var _props: TileMapLayer
 var _cracks: Array[ImageTexture] = []
 var _loaded := {}  # Vector2i -> true
 ## Исходная поверхность по колонкам: выше неё за пустой клеткой небо, ниже — стена.
@@ -41,6 +42,7 @@ func setup(w: WorldData) -> void:
 		_edges = _layer(ts, false)
 		_overhang = _layer(ts, false)
 		_deco = _layer(ts, false)
+		_props = _layer(ts, false)
 		_leaves = _layer(ts, false)
 		for i in 4:
 			_cracks.append(ImageTexture.create_from_image(PixelArt.make_crack_image(i)))
@@ -154,7 +156,7 @@ func _unload_chunk(ch: Vector2i) -> void:
 	for y in range(y0, y0 + CHUNK):
 		for x in range(x0, x0 + CHUNK):
 			var c := Vector2i(x, y)
-			for l in [_front, _back, _shadow, _edges, _deco, _overhang, _leaves]:
+			for l in [_front, _back, _shadow, _edges, _deco, _overhang, _leaves, _props]:
 				l.erase_cell(c)
 
 
@@ -194,9 +196,13 @@ func _draw_cell(c: Vector2i) -> void:
 	else:
 		_back.erase_cell(c)
 		_shadow.erase_cell(c)
-	# Травинки и цветы над дёрном.
+	# Травинки, цветы, кусты и камни над дёрном (только украшение, не блоки).
+	_props.erase_cell(c)
 	if id == Blocks.Id.AIR and world.get_block(c + Vector2i.DOWN) == Blocks.Id.GRASS:
 		var r := _hash(c) % 100
+		var prop := _prop_for(c, r)
+		if prop >= 0:
+			_props.set_cell(c, PROP_SOURCE, Vector2i(prop, 0))
 		if r < 16:
 			_deco.set_cell(c, 0, Vector2i(5 + r % 5, PixelArt.ROW_DECO))
 			return
@@ -204,6 +210,30 @@ func _draw_cell(c: Vector2i) -> void:
 			_deco.set_cell(c, 0, Vector2i(r % 5, PixelArt.ROW_DECO))
 			return
 	_deco.erase_cell(c)
+
+
+const PROP_SOURCE := 2
+
+
+## Крупное украшение для клетки над дёрном или -1. Не ставится вплотную к другому.
+func _prop_for(c: Vector2i, r: int) -> int:
+	var h := _hash(c + Vector2i(31, 7)) % 100
+	if h >= 22:
+		return -1
+	# у левого соседа уже есть крупное — пропускаем, чтобы не слипались
+	var left := c + Vector2i.LEFT
+	if world.get_block(left) == Blocks.Id.AIR and world.get_block(left + Vector2i.DOWN) == Blocks.Id.GRASS \
+			and _hash(left + Vector2i(31, 7)) % 100 < 22:
+		return -1
+	if h < 8:
+		return PixelArt.Prop.BUSH
+	if h < 12:
+		return PixelArt.Prop.BUSH_FLOWERS
+	if h < 16:
+		return PixelArt.Prop.BUSH_SMALL
+	if h < 19:
+		return PixelArt.Prop.BOULDER
+	return PixelArt.Prop.MUSHROOM
 
 
 func _hash(c: Vector2i) -> int:
@@ -305,6 +335,12 @@ func _make_tileset() -> TileSet:
 	for v in PixelArt.LEAF_VARIANTS:
 		for m in 16:
 			leaves.create_tile(Vector2i(m, v))
+	var props := TileSetAtlasSource.new()
+	props.texture = ImageTexture.create_from_image(PixelArt.make_prop_atlas())
+	props.texture_region_size = Vector2i(PixelArt.PROP_SIZE, PixelArt.PROP_SIZE)
+	ts.add_source(props, PROP_SOURCE)
+	for k in PixelArt.Prop.size():
+		props.create_tile(Vector2i(k, 0))
 	return ts
 
 

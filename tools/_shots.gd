@@ -1,0 +1,33 @@
+extends SceneTree
+## Снимки: меню, поверхность, дерево, пещера, персонаж крупно.
+func _initialize() -> void:
+	for f in ["user://home.save", "user://home.save.bak"]:
+		if FileAccess.file_exists(f): DirAccess.remove_absolute(f)
+	change_scene_to_file("res://scenes/main.tscn")
+	await create_timer(0.8).timeout
+	root.get_texture().get_image().save_png("/tmp/s_menu.png")
+	var m = current_scene
+	m._code_edit.text = "12345"
+	m._new_world_pressed()
+	await create_timer(1.5).timeout
+	root.get_texture().get_image().save_png("/tmp/s_surface.png")
+	var w: WorldData = m.world
+	var tx := -1
+	for x in range(720, 1000):
+		var sy := WorldGenerator.surface_y(w, x)
+		if w.get_block(Vector2i(x, sy - 1)) == Blocks.Id.WOOD:
+			tx = x
+			break
+	if tx > 0:
+		var y := WorldGenerator.surface_y(w, tx + 2)
+		m.player.position = Vector2((tx + 2) * 16 + 8, y * 16 - 20)
+		await create_timer(1.0).timeout
+		root.get_texture().get_image().save_png("/tmp/s_tree.png")
+	for x in range(700, 900):
+		var y := 170
+		if w.get_block(Vector2i(x, y)) == 0 and w.get_block(Vector2i(x, y - 1)) == 0 and w.get_block(Vector2i(x, y + 1)) != 0:
+			m.player.position = Vector2(x * 16 + 8, y * 16 - 6)
+			break
+	await create_timer(1.0).timeout
+	root.get_texture().get_image().save_png("/tmp/s_cave.png")
+	quit()

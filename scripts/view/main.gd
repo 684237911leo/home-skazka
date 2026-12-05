@@ -4,9 +4,9 @@ extends Node
 const SAVE_PATH := "user://home.save"
 const AUTOSAVE_SEC := 30.0
 const TILE := 16
-const ZOOM := 2.0
+const ZOOM := 3.0
 ## Камера чуть выше персонажа: над землёй видно больше неба, как в референсе.
-const CAM_OFFSET_Y := -56.0
+const CAM_OFFSET_Y := -30.0
 const SKY := Color(0.55, 0.75, 0.95)
 
 var world: WorldData
@@ -70,8 +70,8 @@ func _show_menu() -> void:
 	_code_edit.placeholder_text = "Код мира"
 	_code_edit.custom_minimum_size = Vector2(260, 90)
 	_code_edit.add_theme_font_size_override("font_size", 36)
-	_code_edit.add_theme_stylebox_override("normal", _style(Color(0.1, 0.09, 0.14, 0.85), Color(1, 1, 1, 0.5)))
-	_code_edit.add_theme_stylebox_override("focus", _style(Color(0.1, 0.09, 0.14, 0.9), Color("ffd59a")))
+	_code_edit.add_theme_stylebox_override("normal", PixelUI.frame_style(PixelUI.SLATE))
+	_code_edit.add_theme_stylebox_override("focus", PixelUI.frame_style(PixelUI.GOLD))
 	_code_edit.text_changed.connect(func(_t: String) -> void: _reset_confirm())
 	row.add_child(_code_edit)
 	_new_btn = _button("Новый мир")
@@ -110,10 +110,10 @@ func _button(text: String) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(320, 90)
 	b.add_theme_font_size_override("font_size", 36)
-	b.add_theme_stylebox_override("normal", _style(Color("7a4a2a"), Color("e8b878")))
-	b.add_theme_stylebox_override("hover", _style(Color("8a5634"), Color("ffd59a")))
-	b.add_theme_stylebox_override("pressed", _style(Color("5e3820"), Color("e8b878")))
-	b.add_theme_stylebox_override("disabled", _style(Color(0.3, 0.28, 0.3, 0.8), Color(0.6, 0.6, 0.6)))
+	b.add_theme_stylebox_override("normal", PixelUI.frame_style(PixelUI.WOOD))
+	b.add_theme_stylebox_override("hover", PixelUI.frame_style(PixelUI.WOOD))
+	b.add_theme_stylebox_override("pressed", PixelUI.frame_style(PixelUI.GOLD))
+	b.add_theme_stylebox_override("disabled", PixelUI.frame_style(PixelUI.SLATE))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_constant_override("outline_size", 6)
 	b.add_theme_color_override("font_color", Color("fff3dc"))
@@ -210,15 +210,34 @@ func start_world(w: WorldData, player_pos: Vector2) -> void:
 	touch.jumped.connect(player.jump)
 	touch.cell_held.connect(_on_cell_held)
 	touch.cell_released.connect(_on_cell_released)
-	var code := _label("Код мира: %d" % w.seed, 22)
-	code.position = Vector2(16, 12)
-	code.modulate = Color(1, 1, 1, 0.7)
-	hud.add_child(code)
+	_add_portrait(hud, w.seed)
 	_autosave = Timer.new()
 	_autosave.wait_time = AUTOSAVE_SEC
 	_autosave.autostart = true
 	_autosave.timeout.connect(save_now)
 	add_child(_autosave)
+
+
+## Портрет персонажа в пиксельной рамке и код мира, слева сверху.
+func _add_portrait(hud: CanvasLayer, seed: int) -> void:
+	var row := HBoxContainer.new()
+	row.position = Vector2(14, 12)
+	row.add_theme_constant_override("separation", 12)
+	hud.add_child(row)
+	var frame := PanelContainer.new()
+	var sb := PixelUI.frame_style(PixelUI.SLATE).duplicate() as StyleBoxTexture
+	sb.set_content_margin_all(14)
+	frame.add_theme_stylebox_override("panel", sb)
+	row.add_child(frame)
+	var face := TextureRect.new()
+	var head := player.make_frame(0, false).get_region(Rect2i(1, 0, 18, 17))
+	head.resize(head.get_width() * 4, head.get_height() * 4, Image.INTERPOLATE_NEAREST)
+	face.texture = ImageTexture.create_from_image(head)
+	frame.add_child(face)
+	var code := _label("Код мира\n%d" % seed, 20)
+	code.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	code.modulate = Color(1, 1, 1, 0.85)
+	row.add_child(code)
 
 
 func save_now() -> bool:
