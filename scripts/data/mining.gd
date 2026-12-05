@@ -13,6 +13,7 @@ const DATA := {
 	Blocks.Id.WOOD: {tier = 0, tool = &"axe", drop = &"log"},
 	Blocks.Id.LEAVES: {tier = 0, tool = &"", drop = &""},
 	Blocks.Id.PLANKS: {tier = 0, tool = &"axe", drop = &"planks"},
+	Blocks.Id.FARMLAND: {tier = 0, tool = &"", drop = &"dirt"},
 }
 
 ## Случайная дополнительная добыча: [предмет, шанс]. Шанс умножается на seed_mult навыка.

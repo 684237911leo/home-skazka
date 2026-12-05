@@ -77,7 +77,7 @@ func test_iron_needs_stone_pickaxe() -> String:
 
 func test_planks_block_added_last() -> String:
 	# Номера старых блоков записаны в сохранениях 1.1 и не должны сдвигаться.
-	var expected := [&"AIR", &"GRASS", &"DIRT", &"STONE", &"COAL", &"IRON", &"WOOD", &"LEAVES", &"BEDROCK", &"PLANKS"]
+	var expected := [&"AIR", &"GRASS", &"DIRT", &"STONE", &"COAL", &"IRON", &"WOOD", &"LEAVES", &"BEDROCK", &"PLANKS", &"FARMLAND"]
 	var keys := Blocks.Id.keys()
 	for i in expected.size():
 		if keys[i] != expected[i]:
