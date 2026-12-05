@@ -6,25 +6,22 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Только чтение кода; артефакты загружаются без прав на запись в репозиторий.
+permissions:
+  contents: read
+
 env:
   GODOT_VERSION: 4.7.2
+  # versionCode = номер запуска + смещение. Номер запуска считается для этого
+  # файла workflow: НЕ переименовывать и не пересоздавать файл, иначе счёт начнётся
+  # заново. Если всё же пришлось — поднять смещение выше последнего versionCode.
+  VERSION_OFFSET: 100
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-
-      - name: Проверить секреты подписи
-        env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          if [ -z "$KS" ] || [ -z "$KS_PASS" ] || [ -z "$KS_ALIAS" ]; then
-            echo "::error::Нет секретов ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS. Без постоянного ключа новая сборка не встанет поверх старой."
-            exit 1
-          fi
 
       - name: Кэш Godot и шаблонов
         id: cache-godot
@@ -66,7 +63,9 @@ jobs:
           done
 
       - name: Импорт ресурсов
-        run: godot --headless --import --path . || godot --headless --editor --quit --path .
+        run: |
+          godot --headless --import --path .
+          test -f .godot/global_script_class_cache.cfg || { echo "::error::импорт не собрал кэш классов"; exit 1; }
 
       - name: Тесты
         run: |
@@ -74,6 +73,17 @@ jobs:
             godot --headless --path . -s tests/run_tests.gd
           else
             echo "::warning::tests/run_tests.gd ещё нет, тесты пропущены"
+          fi
+
+      - name: Проверить секреты подписи
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KS_PASS" ] || [ -z "$KS_ALIAS" ]; then
+            echo "::error::Нет секретов ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS. Без постоянного ключа новая сборка не встанет поверх старой."
+            exit 1
           fi
 
       - name: Собрать APK
@@ -85,8 +95,9 @@ jobs:
           echo "$KS" | base64 -d > "$RUNNER_TEMP/worldbound.keystore"
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/worldbound.keystore"
           # versionCode растёт с каждым запуском, поэтому новая сборка ставится поверх старой
-          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
-          sed -i "s/^version\/name=.*/version\/name=\"0.1.${{ github.run_number }}\"/" export_presets.cfg
+          code=$(( ${{ github.run_number }} + VERSION_OFFSET ))
+          sed -i "s/^version\/code=.*/version\/code=$code/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.1.$code\"/" export_presets.cfg
           mkdir -p build
           godot --headless --path . --export-debug Android build/worldbound.apk
           rm -f "$RUNNER_TEMP/worldbound.keystore"
@@ -103,3 +114,5 @@ jobs:
         with:
           name: worldbound-${{ github.run_number }}
           path: build/worldbound.apk
+          # 28 МБ на сборку: храним 2 недели, чтобы не упереться в бесплатную квоту
+          retention-days: 14
