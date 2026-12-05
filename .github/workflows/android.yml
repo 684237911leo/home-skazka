@@ -1,0 +1,105 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Проверить секреты подписи
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KS_PASS" ] || [ -z "$KS_ALIAS" ]; then
+            echo "::error::Нет секретов ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS. Без постоянного ключа новая сборка не встанет поверх старой."
+            exit 1
+          fi
+
+      - name: Кэш Godot и шаблонов
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-templates
+
+      - name: Скачать Godot и шаблоны экспорта
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-cache && cd ~/godot-cache
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz && rm templates.tpz
+          # Для Android нужны только эти шаблоны, остальное не храним в кэше
+          find templates -type f ! -name 'android_*' ! -name 'version.txt' -delete
+
+      - name: Установить Godot
+        run: |
+          mkdir -p ~/.local/bin ~/.local/share/godot/export_templates
+          ln -sf ~/godot-cache/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/.local/bin/godot
+          ln -sfn ~/godot-cache/templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Настроить пути Android SDK и Java
+        run: |
+          mkdir -p ~/.config/godot
+          for f in editor_settings-4.tres editor_settings-${GODOT_VERSION%.*}.tres; do
+            cat > ~/.config/godot/$f <<CFG
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME_17_X64"
+          CFG
+          done
+
+      - name: Импорт ресурсов
+        run: godot --headless --import --path . || godot --headless --editor --quit --path .
+
+      - name: Тесты
+        run: |
+          if [ -f tests/run_tests.gd ]; then
+            godot --headless --path . -s tests/run_tests.gd
+          else
+            echo "::warning::tests/run_tests.gd ещё нет, тесты пропущены"
+          fi
+
+      - name: Собрать APK
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/worldbound.keystore"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/worldbound.keystore"
+          # versionCode растёт с каждым запуском, поэтому новая сборка ставится поверх старой
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.1.${{ github.run_number }}\"/" export_presets.cfg
+          mkdir -p build
+          godot --headless --path . --export-debug Android build/worldbound.apk
+          rm -f "$RUNNER_TEMP/worldbound.keystore"
+          test -s build/worldbound.apk
+
+      - name: Проверить подпись
+        run: |
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          echo "apksigner: $apksigner"
+          out=$("$apksigner" verify --verbose --print-certs build/worldbound.apk 2>&1) || { echo "$out"; exit 1; }
+          echo "$out" | grep -iE "^Verified|certificate (DN|SHA-256)" || echo "$out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: worldbound-${{ github.run_number }}
+          path: build/worldbound.apk
