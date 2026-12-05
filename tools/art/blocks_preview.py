@@ -1,8 +1,8 @@
-"""Самопроверка блоков: тестовая сцена 20×12, compare.png рядом с референсом, листы x8 с сеткой.
+"""Самопроверка блоков v2: сцена 20×12, поле 10×6 каждого блока, листы x8 с сеткой,
+compare.png «старый / новый (v1) / итог / референс» в одном масштабе (блок = 48 px).
 
-python3 tools/art/blocks_preview.py [папка_превью] [референс.png]
+python3 tools/art/blocks_preview.py [папка_превью] [референс.png] [старый_снимок.png] [снимок_v1.png]
 """
-import json
 import os
 import sys
 
@@ -14,8 +14,9 @@ from blocks_common import LOOKUP, N, NE, E, SE, S, SW, W, NW, T
 from palette import RAMPS, rgba
 
 SPR = "assets/sprites/blocks"
+P = 8
 
-# . небо  w стена пещеры (пустота)  g дёрн  d земля  s камень  a песок  p доски
+# . небо  w пустота пещеры (за ней стена)  g дёрн  d земля  s камень  a песок  p доски
 # c уголь  i железо  o медь  G золото  e самоцвет  k камень с трещиной  K земля с трещиной
 SCENE = [
     "....................",
@@ -31,23 +32,17 @@ SCENE = [
     "sosswwwwwwwwwwwssess",
     "sssskssssssssssssess",
 ]
-SOLID = set("gdsaciGoekK")
+SOLID = set("gdsaciGoekKp")
 ORE_ROW = {"c": 0, "i": 1, "o": 2, "G": 3, "e": 4}
+DIRS = ((N, 0, -1), (NE, 1, -1), (E, 1, 0), (SE, 1, 1), (S, 0, 1), (SW, -1, 1), (W, -1, 0), (NW, -1, -1))
 
 
-def _cell(x, y):
-    if 0 <= y < len(SCENE) and 0 <= x < len(SCENE[0]):
-        return SCENE[y][x]
-    if y >= len(SCENE):
-        return "s"
-    return "."
-
-
-def _mask(x, y, pred):
+def _mask(grid, x, y, pred, outside):
     m = 0
-    for bit, dx, dy in ((N, 0, -1), (NE, 1, -1), (E, 1, 0), (SE, 1, 1),
-                        (S, 0, 1), (SW, -1, 1), (W, -1, 0), (NW, -1, -1)):
-        if pred(_cell(x + dx, y + dy)):
+    for bit, dx, dy in DIRS:
+        xx, yy = x + dx, y + dy
+        c = grid[yy][xx] if 0 <= yy < len(grid) and 0 <= xx < len(grid[0]) else outside(xx, yy)
+        if pred(c):
             m |= bit
     return m
 
@@ -56,43 +51,36 @@ def _tile(sheet, col, row):
     return sheet.crop((col * T, row * T, col * T + T, row * T + T))
 
 
-def render_scene():
-    for row in SCENE:
-        assert len(row) == 20, row
-    sh = {k: Image.open(f"{SPR}/{k}.png") for k in
-          ("dirt", "grass", "stone", "cave_wall", "sand", "ores", "planks", "cracks")}
-    w, h = 20 * T, 12 * T
-    img = Image.new("RGBA", (w, h))
-    sky = RAMPS["SKY"]
-    d = ImageDraw.Draw(img)
-    for y in range(h):  # небо ступенями по 16 px
-        i = max(0, min(len(sky) - 1, 1 + y // 24))
-        d.line([(0, y), (w, y)], fill=rgba(sky[i]))
-    for y in range(12):
-        for x in range(20):
-            c = SCENE[y][x]
-            v = (x * 7 + y * 13) % 4
+def sheets():
+    return {k: Image.open(f"{SPR}/{k}.png") for k in
+            ("dirt", "grass", "stone", "cave_wall", "sand", "ores", "planks", "cracks")}
+
+
+def render(grid, sh, sky=True, outside=lambda x, y: "s" if y > 0 else ".", wall_rows=7):
+    h, w = len(grid), len(grid[0])
+    img = Image.new("RGBA", (w * T, h * T))
+    if sky:
+        s = RAMPS["SKY"]
+        d = ImageDraw.Draw(img)
+        for y in range(h * T):
+            d.line([(0, y), (w * T, y)], fill=rgba(s[max(0, min(len(s) - 1, 1 + y // 40))]))
+    for y in range(h):
+        for x in range(w):
+            c = grid[y][x]
+            col = (x % P) + P * (y % P)
             o = (x * T, y * T)
-            if c in "wp" or (y >= 7 and c != "."):
-                m = _mask(x, y, lambda q: q != ".")
-                img.alpha_composite(_tile(sh["cave_wall"], LOOKUP[m], v), o)
-            if c == "p":
-                img.alpha_composite(_tile(sh["planks"], v, 0), o)
-                continue
+            if c == "w" or (c != "." and y >= wall_rows):
+                m = _mask(grid, x, y, lambda q: q in SOLID, outside)
+                img.alpha_composite(_tile(sh["cave_wall"], col, LOOKUP[m]), o)
             if c not in SOLID:
                 continue
-            m = _mask(x, y, lambda q: q in SOLID)
-            if c == "g":
-                key = "grass"
-            elif c in "dK":
-                key = "dirt"
-            elif c == "a":
-                key = "sand"
-            else:
-                key = "stone"
-            img.alpha_composite(_tile(sh[key], LOOKUP[m], v), o)
+            m = _mask(grid, x, y, lambda q: q in SOLID, outside)
+            key = {"g": "grass", "d": "dirt", "K": "dirt", "a": "sand", "p": "planks"}.get(c, "stone")
+            if key == "planks":
+                m = _mask(grid, x, y, lambda q: q == "p", outside)
+            img.alpha_composite(_tile(sh[key], col, LOOKUP[m]), o)
             if c in ORE_ROW:
-                img.alpha_composite(_tile(sh["ores"], v, ORE_ROW[c]), o)
+                img.alpha_composite(_tile(sh["ores"], (x * 7 + y * 13) % 4, ORE_ROW[c]), o)
             if c == "k":
                 img.alpha_composite(_tile(sh["cracks"], 1, 0), o)
             if c == "K":
@@ -101,16 +89,15 @@ def render_scene():
 
 
 def grid_sheet(img, scale=8, tile=T, bg="#2a2640"):
-    """Увеличение x8 с сеткой пикселей (тонкая) и тайлов (яркая)."""
     base = Image.new("RGBA", img.size, rgba(bg))
     base.alpha_composite(img)
     big = base.resize((img.width * scale, img.height * scale), Image.NEAREST)
     lines = Image.new("RGBA", big.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(lines)
     for x in range(0, big.width, scale):
-        d.line([(x, 0), (x, big.height)], fill=(0, 0, 0, 60))
+        d.line([(x, 0), (x, big.height)], fill=(0, 0, 0, 50))
     for y in range(0, big.height, scale):
-        d.line([(0, y), (big.width, y)], fill=(0, 0, 0, 60))
+        d.line([(0, y), (big.width, y)], fill=(0, 0, 0, 50))
     for x in range(0, big.width + 1, tile * scale):
         d.line([(x, 0), (x, big.height)], fill=(255, 220, 80, 200))
     for y in range(0, big.height + 1, tile * scale):
@@ -119,80 +106,85 @@ def grid_sheet(img, scale=8, tile=T, bg="#2a2640"):
     return big
 
 
-def blob_block(sheet_path, variant=0, cols=8):
-    """47 тайлов одного варианта строкой 8×6 для листа x8."""
-    s = Image.open(sheet_path)
-    out = Image.new("RGBA", (cols * T, 6 * T))
-    for i in range(47):
-        out.alpha_composite(_tile(s, i, variant), ((i % cols) * T, (i // cols) * T))
+def _label(img, text):
+    out = Image.new("RGBA", (img.width, img.height + 22), (24, 22, 34, 255))
+    out.alpha_composite(img, (0, 22))
+    ImageDraw.Draw(out).text((6, 5), text, fill=(235, 230, 220, 255))
     return out
 
 
-def main(dst, ref_path):
+def field_test(sh, key, w=10, h=6):
+    """Поле w×h из одного блока: грани по маске на краю, внутри без сетки."""
+    ch = {"dirt": "d", "grass": "g", "stone": "s", "sand": "a", "planks": "p"}.get(key, "w")
+    pad = "." * (w + 2)
+    if key == "grass":
+        grid = [pad, "." + "g" * w + "."] + ["." + "d" * w + "." for _ in range(h - 1)] + [pad]
+    elif key == "cave_wall":
+        grid = ["s" * (w + 2)] + ["s" + "w" * w + "s" for _ in range(h)] + ["s" * (w + 2)]
+        return render(grid, sh, sky=False, outside=lambda x, y: "s", wall_rows=0)
+    else:
+        grid = [pad] + ["." + ch * w + "." for _ in range(h)] + [pad]
+    return render(grid, sh, sky=False, outside=lambda x, y: ".", wall_rows=99)
+
+
+def main(dst, ref_path="", old_path="", v1_path=""):
     os.makedirs(dst, exist_ok=True)
-    scene = render_scene()
+    sh = sheets()
+    scene = render(SCENE, sh)
     scene.save(f"{dst}/scene_1x.png")
     sc3 = scene.resize((scene.width * 3, scene.height * 3), Image.NEAREST)
     sc3.save(f"{dst}/scene.png")
+    panels = []
+    for key in ("dirt", "grass", "stone", "cave_wall", "sand", "planks"):
+        p = field_test(sh, key)
+        panels.append(_label(p.resize((p.width * 4, p.height * 4), Image.NEAREST), key + " 10x6"))
+    pw, ph = max(p.width for p in panels), max(p.height for p in panels)
+    til = Image.new("RGBA", (pw * 2 + 10, (ph + 10) * 3), (24, 22, 34, 255))
+    for i, p in enumerate(panels):
+        til.alpha_composite(p, ((i % 2) * (pw + 10), (i // 2) * (ph + 10)))
+    til.save(f"{dst}/tiling_x4.png")
+    for key in ("dirt", "grass", "stone", "cave_wall", "sand", "planks"):
+        s = sh[key]
+        field = Image.new("RGBA", (P * T, P * T))
+        for c in range(P * P):
+            field.alpha_composite(_tile(s, c, 46), ((c % P) * T, (c // P) * T))
+        grid_sheet(field, 4).save(f"{dst}/{key}_field_x4.png")
+        bl = Image.new("RGBA", (8 * T, 6 * T))
+        for i in range(47):
+            bl.alpha_composite(_tile(s, 9, i), ((i % 8) * T, (i // 8) * T))
+        grid_sheet(bl).save(f"{dst}/{key}_blob_x8.png")
+    for key in ("ores", "cracks"):
+        grid_sheet(sh[key]).save(f"{dst}/{key}_x8.png")
+    grid_sheet(Image.open(f"{SPR}/ore_blocks.png")).save(f"{dst}/ore_blocks_x8.png")
+    parts = []
+    if old_path and os.path.exists(old_path):
+        o = Image.open(old_path).convert("RGBA").crop((0, 470, 1280, 720))
+        parts.append(_label(o, "old: round 5 (block 48 px)"))
+    if v1_path and os.path.exists(v1_path):
+        parts.append(_label(Image.open(v1_path).convert("RGBA"), "new v1"))
+    parts.append(_label(sc3, "final v2"))
     if ref_path and os.path.exists(ref_path):
         ref = Image.open(ref_path).convert("RGBA")
-        # блок в референсе ≈ 42 px (иконки ресурсов), у нас 16×3 = 48 → x1.14
         k = 48 / 42
         a = ref.crop((0, 340, 560, 470))
         b = ref.crop((20, 780, 770, 850))
         a = a.resize((int(a.width * k), int(a.height * k)), Image.NEAREST)
         b = b.resize((int(b.width * k), int(b.height * k)), Image.NEAREST)
-        left = Image.new("RGBA", (max(a.width, b.width), sc3.height), (24, 22, 34, 255))
-        left.alpha_composite(a, (0, 0))
-        left.alpha_composite(b, (0, a.height + 20))
-        # наши блоки той же строкой: дёрн, камень, земля, доски, руды, песок, стена
-        row = Image.new("RGBA", (12 * 60, 60), (24, 22, 34, 255))
-        icons = [("grass", 0, 0), ("stone", 46, 0), ("dirt", 46, 0), ("planks", 0, 0)]
-        x = 0
-        for key, col, r in icons:
-            t = _tile(Image.open(f"{SPR}/{key}.png"), col if key != "grass" else LOOKUP[E | W | S | SE | SW], r)
-            row.alpha_composite(t.resize((48, 48), Image.NEAREST), (x + 6, 6))
-            x += 60
-        ob = Image.open(f"{SPR}/ore_blocks.png")
-        for k_ in range(5):
-            row.alpha_composite(_tile(ob, 0, k_).resize((48, 48), Image.NEAREST), (x + 6, 6))
-            x += 60
-        for key in ("sand", "cave_wall"):
-            row.alpha_composite(_tile(Image.open(f"{SPR}/{key}.png"), 46, 0).resize((48, 48), Image.NEAREST),
-                                (x + 6, 6))
-            x += 60
-        left.alpha_composite(row, (0, a.height + 20 + b.height + 20))
-        comp = Image.new("RGBA", (left.width + 20 + sc3.width, sc3.height), (24, 22, 34, 255))
-        comp.alpha_composite(left, (0, 0))
-        comp.alpha_composite(sc3, (left.width + 20, 0))
-        comp.save(f"{dst}/compare.png")
-    for key in ("dirt", "grass", "stone", "cave_wall", "sand"):
-        grid_sheet(blob_block(f"{SPR}/{key}.png", 0)).save(f"{dst}/{key}_blob_x8.png")
-        s = Image.open(f"{SPR}/{key}.png")
-        iv = Image.new("RGBA", (4 * T, T))
-        for v in range(4):
-            iv.alpha_composite(_tile(s, 46, v), (v * T, 0))
-        grid_sheet(iv).save(f"{dst}/{key}_variants_x8.png")
-    for key in ("ores", "ore_blocks", "planks", "cracks"):
-        grid_sheet(Image.open(f"{SPR}/{key}.png")).save(f"{dst}/{key}_x8.png")
-    # бесшовность: 4×3 копии внутренних тайлов и досок
-    tiles = Image.new("RGBA", (8 * T, 3 * T))
-    for i, key in enumerate(("dirt", "stone")):
-        s = Image.open(f"{SPR}/{key}.png")
-        for y in range(3):
-            for x in range(4):
-                tiles.alpha_composite(_tile(s, 46, (x + y) % 4), ((i * 4 + x) * T, y * T))
-    tiles.resize((tiles.width * 4, tiles.height * 4), Image.NEAREST).save(f"{dst}/tiling_x4.png")
-    pl = Image.open(f"{SPR}/planks.png")
-    t2 = Image.new("RGBA", (4 * T, 3 * T))
-    for y in range(3):
-        for x in range(4):
-            t2.alpha_composite(_tile(pl, (x * 3 + y) % 4, 0), (x * T, y * T))
-    t2.resize((t2.width * 6, t2.height * 6), Image.NEAREST).save(f"{dst}/planks_tiling_x6.png")
+        rr = Image.new("RGBA", (max(a.width, b.width), a.height + b.height + 10), (24, 22, 34, 255))
+        rr.alpha_composite(a, (0, 0))
+        rr.alpha_composite(b, (0, a.height + 10))
+        parts.append(_label(rr, "reference (x1.14, block ~48 px)"))
+    W_ = max(p.width for p in parts)
+    H_ = sum(p.height + 12 for p in parts)
+    comp = Image.new("RGBA", (W_, H_), (24, 22, 34, 255))
+    y = 0
+    for p in parts:
+        comp.alpha_composite(p, (0, y))
+        y += p.height + 12
+    comp.save(f"{dst}/compare.png")
 
 
 if __name__ == "__main__":
-    dst = sys.argv[1] if len(sys.argv) > 1 else "/tmp/blocks_preview"
-    ref = sys.argv[2] if len(sys.argv) > 2 else ""
-    main(dst, ref)
-    print("preview:", dst)
+    a = sys.argv[1:] + [""] * 4
+    main(a[0] or "/tmp/blocks_preview", a[1], a[2], a[3])
+    print("preview:", a[0] or "/tmp/blocks_preview")
