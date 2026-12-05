@@ -9,7 +9,9 @@ func _initialize() -> void:
 	var m = current_scene
 	m._code_edit.text = "12345"
 	m._new_world_pressed()
-	await create_timer(1.5).timeout
+	await create_timer(0.3).timeout
+	m.view.flush_trees()
+	await create_timer(1.2).timeout
 	root.get_texture().get_image().save_png("/tmp/s_surface.png")
 	var w: WorldData = m.world
 	var tx := -1
@@ -21,6 +23,8 @@ func _initialize() -> void:
 	if tx > 0:
 		var y := WorldGenerator.surface_y(w, tx + 2)
 		m.player.position = Vector2((tx + 2) * 16 + 8, y * 16 - 20)
+		m.view.update_view(m.player.position, Vector2(1280,720)/3.0)
+		m.view.flush_trees()
 		await create_timer(1.0).timeout
 		root.get_texture().get_image().save_png("/tmp/s_tree.png")
 	for x in range(700, 900):

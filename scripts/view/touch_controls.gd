@@ -164,27 +164,30 @@ func _mode_rect() -> Rect2:
 
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
+	var font := PixelUI.font()
 	# джойстик: пиксельное кольцо и ручка
 	var base := _joy_origin if _joy_index >= 0 else Vector2(160, size.y - 160)
 	var knob := base
 	if _joy_index >= 0:
 		knob = _joy_origin + (_joy_pos - _joy_origin).limit_length(JOY_RADIUS)
-	_tex_centered(PixelUI.ring_texture(40), base, JOY_RADIUS * 2.0)
-	var kmod := Color(1, 1, 1, 1.0 if _joy_index >= 0 else 0.75)
+	var active := _joy_index >= 0
+	_tex_centered(PixelUI.ring_texture(40), base, JOY_RADIUS * 2.0, Color(1, 1, 1, 0.75 if active else 0.45))
+	var kmod := Color(1, 1, 1, 0.9 if active else 0.55)
 	_tex_centered(PixelUI.circle_texture(PixelUI.WOOD, 18), knob, 72.0, kmod)
 	# прыжок: круглая зелёная кнопка со стрелкой
 	var pressed := _jump_index >= 0
 	var jc := _jump_rect().get_center() + (Vector2(0, 4) if pressed else Vector2.ZERO)
-	_tex_centered(PixelUI.circle_texture(PixelUI.GREEN, 40), jc, JUMP_RADIUS * 2.0)
-	_tex_centered(PixelUI.icon_texture("up"), jc, 72.0)
+	var jmod := Color(1, 1, 1, 0.85 if pressed else 0.55)
+	_tex_centered(PixelUI.circle_texture(PixelUI.GREEN, 40), jc, JUMP_RADIUS * 2.0, jmod)
+	_tex_centered(PixelUI.icon_texture("up"), jc, 72.0, Color(1, 1, 1, 0.8))
 	# режим: кирка — копать, кирпич — ставить
 	var mr := _mode_rect()
 	var dig := mode == Mode.DIG
-	draw_style_box(PixelUI.frame_style(PixelUI.WOOD if dig else PixelUI.GREEN), mr)
+	# кнопка режима в стиле слотов: выбранное подсвечено золотой рамкой
+	draw_style_box(PixelUI.frame_style(PixelUI.GOLD if dig else PixelUI.SLATE), mr)
 	var icon_size := mr.size.y - 36.0
 	_tex_centered(PixelUI.icon_texture("pick" if dig else "brick"), Vector2(mr.position.x + 18 + icon_size / 2, mr.get_center().y), icon_size)
-	_text(font, "Копать" if dig else "Строить", Vector2(mr.position.x + mr.size.x * 0.64, mr.get_center().y), 24)
+	_text(font, "Копать" if dig else "Строить", Vector2(mr.position.x + mr.size.x * 0.64, mr.get_center().y), PixelUI.FONT_PX * 2)
 	# блоки
 	for i in PLACEABLE.size():
 		var r := _block_rect(i)
@@ -199,6 +202,5 @@ func _tex_centered(t: Texture2D, center: Vector2, side: float, mod := Color.WHIT
 
 func _text(font: Font, s: String, center: Vector2, fs: int) -> void:
 	var sz := font.get_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-	var p := center + Vector2(-sz.x / 2, sz.y / 4)
-	draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0.1, 0.07, 0.1, 0.8))
+	var p := (center + Vector2(-sz.x / 2, sz.y / 4)).round()
 	draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)

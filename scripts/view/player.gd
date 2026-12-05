@@ -117,21 +117,23 @@ const _HEAD := [
 ]
 const _TORSO := [
 	".......sSSs.......",
-	".....yTTTTTTy.....",
-	".....yTTTTTTTt....",
-	".....yTTTTTTTt....",
-	".....yTTTTTTtt....",
-	".....LLLLGLLLL....",
-	".....QPPPPPPPp....",
+	".....yyyTTTTt.....",
+	"....yyTTTTTTtt....",
+	"....yTTTTTTTtt....",
+	"....yTTTTTTTtt....",
+	".....yTTTTTtt.....",
+	".....yTTTTTtt.....",
+	".....LLLGLLLL.....",
+	".....QPPPPPPp.....",
 ]
 const _COLORS := {
 	"a": Color("3a1f10"), "b": Color("6e3c1c"), "c": Color("9c5a2a"), "d": Color("c88440"),
 	"S": Color("f4c49c"), "s": Color("d8946c"), "k": Color("ffe2c6"), "r": Color("b0584a"),
 	"E": Color("241830"), "W": Color("ffffff"), "i": Color("3a6ac0"),
-	"T": Color("3d74c8"), "y": Color("62a0ea"), "t": Color("27508e"),
+	"T": Color("3a78d0"), "y": Color("6aaef2"), "t": Color("24508c"),
 	"L": Color("5a3418"), "G": Color("f2c24a"),
-	"Q": Color("5c6c9c"), "P": Color("3f4c7c"), "p": Color("2a3258"),
-	"B": Color("7a4626"), "O": Color("a0663a"), "o": Color("3e200e"),
+	"Q": Color("6878a8"), "P": Color("46548a"), "p": Color("2c335c"),
+	"B": Color("7a4626"), "O": Color("b07442"), "o": Color("32190c"),
 	"U": Color("eeeae2"), "u": Color("bdb6ac"),
 }
 ## Без футболки торс телесный; без штанов бёдра в белье, ноги телесные.
@@ -155,7 +157,7 @@ func _build_frames() -> void:
 	for pose in _POSES:
 		_frames.append(ImageTexture.create_from_image(make_frame_pose(pose)))
 	if _sprite != null:
-		_sprite.offset = Vector2(0, -1)
+		_sprite.offset = Vector2(0, -3)
 		_sprite.texture = _frames[POSE_IDLE]
 
 
@@ -164,17 +166,42 @@ func make_frame(_step: int, jumping: bool) -> Image:
 	return make_frame_pose(_POSES[POSE_JUMP if jumping else POSE_IDLE])
 
 
+## Части рисуются слоями, каждый слой со своим контуром: задние рука и нога,
+## тело с головой, передняя нога, передняя рука. Так руки отделены от торса.
 func make_frame_pose(pose: Array) -> Image:
-	var img := Image.create(20, 32, false, Image.FORMAT_RGBA8)
+	var img := Image.create(FRAME_W, FRAME_H, false, Image.FORMAT_RGBA8)
 	var bob: int = pose[4]
-	_leg(img, 6, pose[1], pose[3], true)
-	_arm(img, 4, -pose[1] / 2, bob, true)
-	_map(img, _TORSO, 15 + bob)
-	_map(img, _HEAD, 0 + bob)
-	_leg(img, 9, pose[0], pose[2], false)
-	_arm(img, 11, -pose[0] / 2, bob, false)
-	_outline(img)
+	var part := Image.create(FRAME_W, FRAME_H, false, Image.FORMAT_RGBA8)
+	_leg(part, 5, pose[1], pose[3], true)
+	_arm(part, 3, -pose[1] / 2, bob, true)
+	_layer(img, part)
+	_map(part, _TORSO, 15 + bob)
+	_map(part, _HEAD, 0 + bob)
+	_layer(img, part)
+	_leg(part, 9, pose[0], pose[2], false)
+	_layer(img, part)
+	_arm(part, 13, -pose[0] / 2, bob, false)
+	_layer(img, part)
 	return img
+
+
+const FRAME_W := 22
+const FRAME_H := 36
+
+
+## Положить слой с контуром поверх кадра и очистить слой.
+func _layer(img: Image, part: Image) -> void:
+	for y in FRAME_H:
+		for x in FRAME_W:
+			if part.get_pixel(x, y).a > 0.0:
+				img.set_pixel(x, y, part.get_pixel(x, y))
+				continue
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q: Vector2i = Vector2i(x, y) + d
+				if q.x >= 0 and q.y >= 0 and q.x < FRAME_W and q.y < FRAME_H and part.get_pixel(q.x, q.y).a > 0.0:
+					img.set_pixel(x, y, OUTLINE)
+					break
+	part.fill(Color(0, 0, 0, 0))
 
 
 func _color(ch: String) -> Color:
@@ -196,42 +223,46 @@ func _map(img: Image, rows: Array, top: int) -> void:
 			_put(img, x, top + y, _color(ch))
 
 
-## Нога 3 px: бедро (22–23), голень со сдвигом step (24–26), ботинок 4 px (27–29).
+## Нога 3 px в трёх тонах: бедро (24–25), голень со сдвигом step (26–29),
+## ботинок 4 px носком вперёд (30–32): светлый отворот, тёмная подошва.
 func _leg(img: Image, x: int, step: int, lift: int, is_back: bool) -> void:
 	var pal := ["Q", "P", "p"]
-	for y in range(22, 27):
-		var dx := 0 if y < 23 else (step / 2 if y < 24 else step)
-		var yy := y - (lift if y >= 24 else lift / 2)
+	for y in range(24, 30):
+		var dx := 0 if y < 26 else (step / 2 if y < 27 else step)
+		var yy := y - (lift if y >= 26 else lift / 2)
 		for k in 3:
 			var ch: String = pal[k]
 			if not wear_pants:
 				ch = _BARE_LEG[ch]
 			var c := _color(ch)
-			_put(img, x + k + dx, yy, c.darkened(0.2) if is_back else c)
-	var boot := [["O", "B", "B", "B"], ["B", "B", "B", "B"], ["o", "o", "o", "o"]]
+			_put(img, x + k + dx, yy, c.darkened(0.22) if is_back else c)
+	var boot := [["O", "O", "B", "B", "."], ["O", "B", "B", "B", "B"], ["o", "o", "o", "o", "o"]]
 	for r in 3:
-		for k in 4:
+		for k in 5:
+			if boot[r][k] == ".":
+				continue
 			var c: Color = _COLORS[boot[r][k]]
-			_put(img, x + k + step, 27 + r - lift, c.darkened(0.2) if is_back else c)
+			_put(img, x + k - 1 + step, 30 + r - lift, c.darkened(0.22) if is_back else c)
 
 
-## Рука 2 px: рукав (16–17), кисть ниже со сдвигом swing (18–20).
+## Рука: рукав 3 px (16–18), предплечье 2 px со сдвигом swing (19–21), кисть (22).
 func _arm(img: Image, x: int, swing: int, bob: int, is_back: bool) -> void:
-	for y in range(16, 21):
-		var dx := 0 if y < 18 else swing
-		for k in 2:
-			var ch := "y" if k == 0 else "T"
-			if y >= 18:
+	for y in range(16, 23):
+		var dx := 0 if y < 19 else swing
+		var w := 3 if y < 19 else 2
+		for k in w:
+			var ch: String = ["y", "T", "t"][k]
+			if y >= 19:
 				ch = "S" if k == 0 else "s"
-			if y == 20:
-				ch = "s"
+			if y == 22:
+				ch = "k" if k == 0 else "S"
 			var c := _color(ch)
 			_put(img, x + k + dx, y + bob, c.darkened(0.25) if is_back else c)
 
 
 func _put(img: Image, x: int, y: int, c: Color) -> void:
-	# поле 18×30 сдвинуто на 1 px внутрь кадра под контур
-	var p := Vector2i(x + 1, y + 1)
+	# поле сдвинуто внутрь кадра под контур
+	var p := Vector2i(x + 2, y + 2)
 	if p.x >= 0 and p.y >= 0 and p.x < img.get_width() and p.y < img.get_height():
 		img.set_pixel(p.x, p.y, c)
 

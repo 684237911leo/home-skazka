@@ -18,6 +18,9 @@ var _deco: TileMapLayer
 var _overhang: TileMapLayer
 var _leaves: TileMapLayer
 var _props: TileMapLayer
+var _ore: TileMapLayer
+var _cap: TileMapLayer
+var _shade: TileMapLayer
 var _cracks: Array[ImageTexture] = []
 var _loaded := {}  # Vector2i -> true
 ## Исходная поверхность по колонкам: выше неё за пустой клеткой небо, ниже — стена.
@@ -26,6 +29,12 @@ var _highlight_cell := Vector2i(-1, -1)
 var _highlight_progress := 0.0
 var _highlight_ok := false
 var _edge_body: StaticBody2D
+## Деревья целиком: основание ствола -> {"sprite", "info"}.
+var _trees := {}
+## Клетки (ствол и листва), которые рисует дерево, -> основание.
+var _tree_cells := {}
+var _tree_queue: Array[Vector2i] = []
+var _tree_layer: Node2D
 
 
 func setup(w: WorldData) -> void:
@@ -33,17 +42,25 @@ func setup(w: WorldData) -> void:
 	for c in _loaded.keys():
 		_unload_chunk(c)
 	_loaded.clear()
+	for b in _trees.keys():
+		_remove_tree(b, false)
+	_tree_queue.clear()
 	if _front == null:
 		var ts := _make_tileset()
 		# порядок слоёв = порядок отрисовки
 		_back = _layer(ts, false)
 		_shadow = _layer(ts, false)
 		_front = _layer(ts, true)
+		_shade = _layer(ts, false)
+		_ore = _layer(ts, false)
+		_cap = _layer(ts, false)
 		_edges = _layer(ts, false)
 		_overhang = _layer(ts, false)
 		_deco = _layer(ts, false)
 		_props = _layer(ts, false)
 		_leaves = _layer(ts, false)
+		_tree_layer = Node2D.new()
+		add_child(_tree_layer)
 		for i in 4:
 			_cracks.append(ImageTexture.create_from_image(PixelArt.make_crack_image(i)))
 	_place_edge_walls()
@@ -81,6 +98,24 @@ func update_view(center_px: Vector2, size_px: Vector2) -> void:
 	for c in _loaded.keys():
 		if not keep.has(c):
 			_unload_chunk(c)
+	# одно дерево за кадр, чтобы не было рывков
+	while not _tree_queue.is_empty():
+		var b: Vector2i = _tree_queue.pop_front()
+		if _loaded.has(_chunk_of(b)) and not _trees.has(b):
+			_build_tree(b)
+			break
+
+
+## Построить все деревья из очереди сразу (для снимков и тестов).
+func flush_trees() -> void:
+	while not _tree_queue.is_empty():
+		var b: Vector2i = _tree_queue.pop_front()
+		if _loaded.has(_chunk_of(b)) and not _trees.has(b):
+			_build_tree(b)
+
+
+func tree_count() -> int:
+	return _trees.size()
 
 
 ## Клетка изменилась в данных: перерисовать, если её чанк в сцене.
@@ -88,11 +123,27 @@ func update_view(center_px: Vector2, size_px: Vector2) -> void:
 func refresh_cell(c: Vector2i) -> void:
 	if world == null:
 		return
+	# деревья, задетые правкой, перестраиваются целиком
+	var touched: Array[Vector2i] = []
+	for b in _trees.keys():
+		var info: Dictionary = _trees[b]["info"]
+		if (info["bbox"] as Rect2i).grow(1).has_point(c):
+			touched.append(b)
+	for b in touched:
+		_remove_tree(b, true)
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			var n := c + Vector2i(dx, dy)
-			if world.in_bounds(n) and _loaded.has(Vector2i(n.x / CHUNK, n.y / CHUNK)):
+			if world.in_bounds(n) and _loaded.has(_chunk_of(n)):
 				_draw_cell(n)
+	_update_shade(Rect2i(c - Vector2i(SHADE_REACH, SHADE_REACH), Vector2i.ONE * (SHADE_REACH * 2 + 1)))
+	# основания стволов рядом: старые, новые (если выкопали низ ствола)
+	for b in touched:
+		_try_tree(b)
+	for dy in range(-2, 3):
+		for dx in range(-1, 2):
+			_try_tree(c + Vector2i(dx, dy))
+	flush_trees()
 
 
 ## Исходная поверхность колонки (строка первого твёрдого блока при загрузке мира).
@@ -146,21 +197,70 @@ func _load_chunk(ch: Vector2i) -> void:
 	var y0 := ch.y * CHUNK
 	for y in range(y0, mini(y0 + CHUNK, world.height)):
 		for x in range(x0, mini(x0 + CHUNK, world.width)):
-			_draw_cell(Vector2i(x, y))
+			var c := Vector2i(x, y)
+			_draw_cell(c)
+			if world.get_block(c) == Blocks.Id.WOOD and world.get_block(c + Vector2i.DOWN) != Blocks.Id.WOOD:
+				_tree_queue.append(c)
+	_update_shade(Rect2i(x0, y0, CHUNK, CHUNK))
 
 
 func _unload_chunk(ch: Vector2i) -> void:
 	_loaded.erase(ch)
+	for b in _trees.keys():
+		if _chunk_of(b) == ch:
+			_remove_tree(b, true)
 	var x0 := ch.x * CHUNK
 	var y0 := ch.y * CHUNK
 	for y in range(y0, y0 + CHUNK):
 		for x in range(x0, x0 + CHUNK):
 			var c := Vector2i(x, y)
-			for l in [_front, _back, _shadow, _edges, _deco, _overhang, _leaves, _props]:
+			for l in [_front, _back, _shadow, _edges, _deco, _overhang, _leaves, _props, _ore, _cap, _shade]:
 				l.erase_cell(c)
 
 
 const LEAF_SOURCE := 1
+
+
+func _chunk_of(c: Vector2i) -> Vector2i:
+	return Vector2i(floori(c.x / float(CHUNK)), floori(c.y / float(CHUNK)))
+
+
+func _try_tree(b: Vector2i) -> void:
+	if world.in_bounds(b) and not _trees.has(b) and _loaded.has(_chunk_of(b)) \
+			and world.get_block(b) == Blocks.Id.WOOD and world.get_block(b + Vector2i.DOWN) != Blocks.Id.WOOD:
+		if not _tree_queue.has(b):
+			_tree_queue.append(b)
+
+
+func _build_tree(b: Vector2i) -> void:
+	var info := TreeArt.collect(world, b)
+	if info.is_empty() or (info["leaves"] as Array).is_empty():
+		return  # голый столб из брёвен остаётся блоками
+	var r := TreeArt.render(info, world.seed)
+	var sp := Sprite2D.new()
+	sp.texture = ImageTexture.create_from_image(r["image"])
+	sp.centered = false
+	sp.position = r["origin"]
+	_tree_layer.add_child(sp)
+	_trees[b] = {"sprite": sp, "info": info}
+	for q in info["trunk"] + info["leaves"]:
+		_tree_cells[q] = b
+		if _loaded.has(_chunk_of(q)):
+			_draw_cell(q)
+
+
+func _remove_tree(b: Vector2i, redraw: bool) -> void:
+	var t: Dictionary = _trees.get(b, {})
+	if t.is_empty():
+		return
+	_trees.erase(b)
+	(t["sprite"] as Node).queue_free()
+	var info: Dictionary = t["info"]
+	for q in info["trunk"] + info["leaves"]:
+		if _tree_cells.get(q) == b:
+			_tree_cells.erase(q)
+			if redraw and _loaded.has(_chunk_of(q)):
+				_draw_cell(q)
 
 
 func _draw_cell(c: Vector2i) -> void:
@@ -168,11 +268,22 @@ func _draw_cell(c: Vector2i) -> void:
 	# Сам блок (у земли, камня и дёрна три рисунка вперемешку).
 	if id == Blocks.Id.AIR or id == Blocks.Id.LEAVES:
 		_front.erase_cell(c)
+	elif id == Blocks.Id.WOOD and _tree_cells.has(c):
+		# ствол рисует дерево (брёвна не твёрдые, коллизии у них нет)
+		_front.erase_cell(c)
 	else:
-		_front.set_cell(c, 0, Vector2i(id, _variant_row(c, id)))
+		_front.set_cell(c, _src_for(id), _front_coords(c, id))
+	if id == Blocks.Id.COAL or id == Blocks.Id.IRON:
+		_ore.set_cell(c, 0, Vector2i((0 if id == Blocks.Id.COAL else 3) + _hash(c) % 3, PixelArt.ROW_ORE))
+	else:
+		_ore.erase_cell(c)
+	if id == Blocks.Id.GRASS:
+		_cap.set_cell(c, 0, Vector2i(_hash(c) % PixelArt.CAP_VARIANTS, PixelArt.ROW_CAP))
+	else:
+		_cap.erase_cell(c)
 	# Края, открытые в пустоту. У дёрна сверху травинки, а не обводка.
 	var edge := 0
-	if id != Blocks.Id.AIR and id != Blocks.Id.LEAVES:
+	if id != Blocks.Id.AIR and id != Blocks.Id.LEAVES and not _tree_cells.has(c):
 		edge = _open_mask(c, id)
 		if id == Blocks.Id.GRASS:
 			edge &= ~PixelArt.EDGE_UP
@@ -183,7 +294,7 @@ func _draw_cell(c: Vector2i) -> void:
 	var leafy := id == Blocks.Id.LEAVES
 	if id == Blocks.Id.WOOD:
 		leafy = world.get_block(c + Vector2i.LEFT) == Blocks.Id.LEAVES and world.get_block(c + Vector2i.RIGHT) == Blocks.Id.LEAVES
-	if leafy:
+	if leafy and not _tree_cells.has(c):
 		var v := _hash(c) % PixelArt.LEAF_VARIANTS
 		_leaves.set_cell(c, LEAF_SOURCE, Vector2i(_open_mask(c, Blocks.Id.LEAVES), v))
 	else:
@@ -191,7 +302,7 @@ func _draw_cell(c: Vector2i) -> void:
 	# Фоновая стена ниже исходной поверхности, где блок её не закрывает.
 	var see_back := id == Blocks.Id.AIR or id == Blocks.Id.LEAVES or id == Blocks.Id.WOOD
 	if see_back and c.y > _surface[c.x]:
-		_back.set_cell(c, 0, Vector2i(_back_kind(c), PixelArt.ROW_BACK))
+		_back.set_cell(c, BACK_SOURCE, Vector2i(_back_kind(c) * PixelArt.TERRAIN + posmod(c.x, PixelArt.TERRAIN), posmod(c.y, PixelArt.TERRAIN)))
 		_set_or_erase(_shadow, c, _solid_mask(c), PixelArt.ROW_SHADOW)
 	else:
 		_back.erase_cell(c)
@@ -213,6 +324,70 @@ func _draw_cell(c: Vector2i) -> void:
 
 
 const PROP_SOURCE := 2
+const TERRAIN_SOURCE := 3
+const BACK_SOURCE := 4
+## Насколько далеко от пустоты темнеет толща блоков.
+const SHADE_REACH := 4
+
+
+func _src_for(id: int) -> int:
+	return TERRAIN_SOURCE if id in [Blocks.Id.DIRT, Blocks.Id.GRASS, Blocks.Id.STONE, Blocks.Id.COAL, Blocks.Id.IRON] else 0
+
+
+func _front_coords(c: Vector2i, id: int) -> Vector2i:
+	var t := PixelArt.TERRAIN
+	match id:
+		Blocks.Id.DIRT, Blocks.Id.GRASS:
+			return Vector2i(posmod(c.x, t), posmod(c.y, t))
+		Blocks.Id.STONE, Blocks.Id.COAL, Blocks.Id.IRON:
+			return Vector2i(t + posmod(c.x, t), posmod(c.y, t))
+	return Vector2i(id, _variant_row(c, id))
+
+
+## Затемнение толщи: чем дальше блок от пустоты и чем глубже под поверхностью,
+## тем темнее. Расстояние до пустоты считается двумя проходами по области с запасом.
+func _update_shade(r: Rect2i) -> void:
+	var m := SHADE_REACH
+	var big := r.grow(m)
+	var w := big.size.x
+	var h := big.size.y
+	var dist := PackedInt32Array()
+	dist.resize(w * h)
+	for y in h:
+		for x in w:
+			var c := big.position + Vector2i(x, y)
+			var solid := Blocks.is_solid(world.get_block(c)) if world.in_bounds(c) else true
+			dist[y * w + x] = m if solid else 0
+	for y in h:
+		for x in w:
+			var i := y * w + x
+			if x > 0:
+				dist[i] = mini(dist[i], dist[i - 1] + 1)
+			if y > 0:
+				dist[i] = mini(dist[i], dist[i - w] + 1)
+	for y in range(h - 1, -1, -1):
+		for x in range(w - 1, -1, -1):
+			var i := y * w + x
+			if x < w - 1:
+				dist[i] = mini(dist[i], dist[i + 1] + 1)
+			if y < h - 1:
+				dist[i] = mini(dist[i], dist[i + w] + 1)
+	for y in range(m, h - m):
+		for x in range(m, w - m):
+			var c := big.position + Vector2i(x, y)
+			if not world.in_bounds(c) or not _loaded.has(_chunk_of(c)):
+				continue
+			var d := dist[y * w + x]
+			if d <= 1:
+				_shade.erase_cell(c)
+				continue
+			var depth := c.y - _surface[c.x]
+			var a: float = [0.0, 0.0, 0.14, 0.27, 0.4][mini(d, 4)] + clampf((depth - 3) / 40.0, 0.0, 1.0) * 0.22
+			var k := clampi(int(round(a / PixelArt.SHADE_MAX * (PixelArt.SHADE_LEVELS - 1))), 0, PixelArt.SHADE_LEVELS - 1)
+			if k == 0:
+				_shade.erase_cell(c)
+			else:
+				_shade.set_cell(c, 0, Vector2i(k, PixelArt.ROW_SHADE))
 
 
 ## Крупное украшение для клетки над дёрном или -1. Не ставится вплотную к другому.
@@ -327,6 +502,29 @@ func _make_tileset() -> TileSet:
 		src.create_tile(Vector2i(m, PixelArt.ROW_OVERHANG))
 	for d in PixelArt.DECO_COUNT:
 		src.create_tile(Vector2i(d, PixelArt.ROW_DECO))
+	for v in 6:
+		src.create_tile(Vector2i(v, PixelArt.ROW_ORE))
+	for v in PixelArt.CAP_VARIANTS:
+		src.create_tile(Vector2i(v, PixelArt.ROW_CAP))
+	for k in PixelArt.SHADE_LEVELS:
+		src.create_tile(Vector2i(k, PixelArt.ROW_SHADE))
+	var terrain := TileSetAtlasSource.new()
+	terrain.texture = ImageTexture.create_from_image(PixelArt.make_terrain_atlas())
+	terrain.texture_region_size = Vector2i(TILE, TILE)
+	ts.add_source(terrain, TERRAIN_SOURCE)
+	for y in PixelArt.TERRAIN:
+		for x in PixelArt.TERRAIN * 2:
+			terrain.create_tile(Vector2i(x, y))
+			var data := terrain.get_tile_data(Vector2i(x, y), 0)
+			data.add_collision_polygon(0)
+			data.set_collision_polygon_points(0, 0, square)
+	var back := TileSetAtlasSource.new()
+	back.texture = ImageTexture.create_from_image(PixelArt.make_back_terrain_atlas())
+	back.texture_region_size = Vector2i(TILE, TILE)
+	ts.add_source(back, BACK_SOURCE)
+	for y in PixelArt.TERRAIN:
+		for x in PixelArt.TERRAIN * PixelArt.Back.size():
+			back.create_tile(Vector2i(x, y))
 	# Листва 32×32: картинка больше клетки и рисуется по её центру.
 	var leaves := TileSetAtlasSource.new()
 	leaves.texture = ImageTexture.create_from_image(PixelArt.make_leaf_atlas())

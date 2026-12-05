@@ -176,3 +176,91 @@ static func _scaled(img: Image) -> Image:
 	var out := img.duplicate() as Image
 	out.resize(img.get_width() * SCALE, img.get_height() * SCALE, Image.INTERPOLATE_NEAREST)
 	return out
+
+
+# --- пиксельный шрифт ----------------------------------------------------------
+
+## Размер шрифта в пикселях до увеличения. Нужный размер кратен ему:
+## FONT_PX * 2, * 3… — тогда буквы увеличиваются целыми пикселями без размытия.
+const FONT_PX := 10
+const FONT_FILL := Color("fff8e8")
+const FONT_FILL_LOW := Color("e2d2b4")
+
+
+## Пиксельный шрифт с тёмной обводкой и тенью снизу. Буквы берутся из встроенного
+## шрифта, растеризуются без сглаживания на FONT_PX и запекаются в картинку.
+static func font() -> FontFile:
+	if _cache.has("font"):
+		return _cache["font"]
+	var src := (ThemeDB.fallback_font as FontFile).duplicate(true) as FontFile
+	src.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	src.hinting = TextServer.HINTING_NORMAL
+	src.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	src.clear_cache()
+	var sz := Vector2i(FONT_PX, 0)
+	var codes: Array[int] = []
+	for c in range(0x21, 0x7F):
+		codes.append(c)
+	for c in range(0x410, 0x450):
+		codes.append(c)
+	codes.append_array([0x401, 0x451, 0x2026, 0x2014])
+	for c in codes:
+		src.render_range(0, sz, c, c)
+	var textures := {}
+	var atlas := Image.create(512, 256, false, Image.FORMAT_RGBA8)
+	var nf := FontFile.new()
+	nf.fixed_size = FONT_PX
+	nf.fixed_size_scale_mode = TextServer.FIXED_SIZE_SCALE_INTEGER_ONLY
+	nf.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	var asc := src.get_cache_ascent(0, FONT_PX)
+	var desc := src.get_cache_descent(0, FONT_PX)
+	nf.set_cache_ascent(0, FONT_PX, asc + 1)
+	nf.set_cache_descent(0, FONT_PX, desc + 2)
+	var pen := Vector2i(1, 1)
+	var row_h := 0
+	for c in codes:
+		var g := src.get_glyph_index(FONT_PX, c, 0)
+		var uv := src.get_glyph_uv_rect(0, sz, g)
+		var off := src.get_glyph_offset(0, sz, g)
+		var adv := src.get_glyph_advance(0, FONT_PX, g)
+		var ti := src.get_glyph_texture_idx(0, sz, g)
+		if not textures.has(ti):
+			var t := src.get_texture_image(0, sz, ti)
+			t.convert(Image.FORMAT_RGBA8)
+			textures[ti] = t
+		var tex: Image = textures[ti]
+		var w := int(uv.size.x)
+		var h := int(uv.size.y)
+		var gw := w + 2
+		var gh := h + 3
+		if pen.x + gw >= atlas.get_width():
+			pen = Vector2i(1, pen.y + row_h + 1)
+			row_h = 0
+		# маска буквы
+		var mask := {}
+		for y in h:
+			for x in w:
+				if tex.get_pixel(int(uv.position.x) + x, int(uv.position.y) + y).a > 0.5:
+					mask[Vector2i(x, y)] = true
+		# обводка и тень (на 1 px ниже)
+		for q: Vector2i in mask:
+			for d in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0),
+					Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 2), Vector2i(0, 2), Vector2i(1, 2)]:
+				var p: Vector2i = pen + q + Vector2i(1, 1) + d
+				atlas.set_pixel(p.x, p.y, OUTLINE)
+		for q: Vector2i in mask:
+			var p: Vector2i = pen + q + Vector2i(1, 1)
+			atlas.set_pixel(p.x, p.y, FONT_FILL if q.y < h - 2 else FONT_FILL_LOW)
+		nf.set_glyph_advance(0, FONT_PX, c, Vector2(adv.x + 1, 0))
+		nf.set_glyph_offset(0, sz, c, off - Vector2(1, 1))
+		nf.set_glyph_size(0, sz, c, Vector2(gw, gh))
+		nf.set_glyph_uv_rect(0, sz, c, Rect2(pen, Vector2(gw, gh)))
+		nf.set_glyph_texture_idx(0, sz, c, 0)
+		pen.x += gw + 1
+		row_h = maxi(row_h, gh)
+	# пробел
+	var sp := src.get_glyph_index(FONT_PX, 0x20, 0)
+	nf.set_glyph_advance(0, FONT_PX, 0x20, Vector2(src.get_glyph_advance(0, FONT_PX, sp).x + 1, 0))
+	nf.set_texture_image(0, sz, 0, atlas)
+	_cache["font"] = nf
+	return nf

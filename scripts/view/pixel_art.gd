@@ -18,7 +18,16 @@ const ROW_SHADOW := 4  # 16 вариантов тени на стене от с�
 const ROW_OVERHANG := 5  # трава, свисающая с боков дёрна
 const ROW_VARIANT_1 := 6  # другие рисунки тех же блоков, чтобы земля не шла узором
 const ROW_VARIANT_2 := 7
-const ATLAS_ROWS := 8
+const ROW_ORE := 8  # самородки поверх камня: 0–2 уголь, 3–5 железо
+const ROW_CAP := 9  # шапка дёрна поверх земли, 6 вариантов
+const ROW_SHADE := 10  # затемнение толщи: 8 уровней
+const ATLAS_ROWS := 11
+const CAP_VARIANTS := 6
+const SHADE_LEVELS := 8
+const SHADE_MAX := 0.72
+## Большие бесшовные текстуры: период TERRAIN клеток. Источник 3 — земля (столбцы 0–7)
+## и камень (8–15); источник 4 — фоновые стены, по 8 столбцов на вид Back.
+const TERRAIN := 8
 ## Листва (источник 1): клетки 32×32, рисуются по центру клетки и выходят за неё.
 const LEAF_SIZE := 32
 const LEAF_VARIANTS := 6
@@ -64,6 +73,239 @@ static func make_atlas() -> Image:
 		_put(img, make_overhang_image(m), m, ROW_OVERHANG)
 	for d in DECO_COUNT:
 		_put(img, make_deco_image(d), d, ROW_DECO)
+	for v in 3:
+		_put(img, make_ore_image(Blocks.Id.COAL, v), v, ROW_ORE)
+		_put(img, make_ore_image(Blocks.Id.IRON, v), 3 + v, ROW_ORE)
+	for v in CAP_VARIANTS:
+		_put(img, make_cap_image(v), v, ROW_CAP)
+	for k in SHADE_LEVELS:
+		var sh := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+		sh.fill(Color(SHADE_COLOR, SHADE_MAX * k / float(SHADE_LEVELS - 1)))
+		_put(img, sh, k, ROW_SHADE)
+	return img
+
+
+const SHADE_COLOR := Color("0b0716")
+
+
+# --- большие текстуры земли и камня ------------------------------------------
+
+static func make_terrain_atlas() -> Image:
+	var n := SIZE * TERRAIN
+	var img := Image.create(n * 2, n, false, Image.FORMAT_RGBA8)
+	img.blit_rect(big_dirt(_rng(31)), Rect2i(0, 0, n, n), Vector2i.ZERO)
+	img.blit_rect(big_stone(_rng(32), STONE), Rect2i(0, 0, n, n), Vector2i(n, 0))
+	return img
+
+
+static func make_back_terrain_atlas() -> Image:
+	var n := SIZE * TERRAIN
+	var img := Image.create(n * Back.size(), n, false, Image.FORMAT_RGBA8)
+	for b in Back.size():
+		var t: Image
+		if b == Back.DIRT:
+			t = big_dirt(_rng(41), false)
+			_flatten(t, Color("2a1712"), 0.62)
+		else:
+			t = big_stone(_rng(42 + b), STONE)
+			var tints := {Back.STONE: Color("1b1a30"), Back.STONE_DEEP: Color("1a1432"), Back.STONE_ABYSS: Color("1f0f38")}
+			_flatten(t, tints[b], 0.68)
+		img.blit_rect(t, Rect2i(0, 0, n, n), Vector2i(n * b, 0))
+	return img
+
+
+## Стена дальше блоков: темнее и с меньшим контрастом.
+static func _flatten(img: Image, c: Color, amount: float) -> void:
+	for y in img.get_height():
+		for x in img.get_width():
+			var p := img.get_pixel(x, y)
+			var mid := Color(p.r * 0.5 + 0.25 * 0.5, p.g * 0.5 + 0.2 * 0.5, p.b * 0.5 + 0.2 * 0.5)
+			img.set_pixel(x, y, mid.lerp(c, amount))
+
+
+## Ячеистый шум с переносом по краям: для каждой точки ближайший и второй центр.
+static func _cells(rng: RandomNumberGenerator, n: int, g: int) -> Dictionary:
+	var pts := PackedVector2Array()
+	var step := float(n) / g
+	for j in g:
+		for i in g:
+			pts.append(Vector2((i + rng.randf_range(0.1, 0.9)) * step, (j + rng.randf_range(0.1, 0.9)) * step))
+	var near := PackedInt32Array()
+	var edge := PackedFloat32Array()
+	var off := PackedVector2Array()
+	near.resize(n * n)
+	edge.resize(n * n)
+	off.resize(n * n)
+	for y in n:
+		for x in n:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var gi := int(p.x / step)
+			var gj := int(p.y / step)
+			var d1 := INF
+			var d2 := INF
+			var k := 0
+			var o := Vector2.ZERO
+			for dj in range(-1, 2):
+				for di in range(-1, 2):
+					var ii := gi + di
+					var jj := gj + dj
+					var shift := Vector2(floori(ii / float(g)) * n, floori(jj / float(g)) * n)
+					var idx := posmod(jj, g) * g + posmod(ii, g)
+					var q := pts[idx] + shift
+					var d := p.distance_to(q)
+					if d < d1:
+						d2 = d1
+						d1 = d
+						k = idx
+						o = p - q
+					elif d < d2:
+						d2 = d
+			near[y * n + x] = k
+			edge[y * n + x] = d2 - d1
+			off[y * n + x] = o
+	return {"near": near, "edge": edge, "off": off, "count": g * g}
+
+
+## Земля: комья со светлым верхом и тёмным низом, щели, камешки и корешки.
+static func big_dirt(rng: RandomNumberGenerator, extras := true) -> Image:
+	var n := SIZE * TERRAIN
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var cl := _cells(rng, n, 22)
+	var tone := PackedFloat32Array()
+	for i in cl["count"]:
+		tone.append(rng.randf_range(-0.45, 0.45))
+	for y in n:
+		for x in n:
+			var i: int = y * n + x
+			var e: float = cl["edge"][i]
+			if e < 0.9:
+				img.set_pixel(x, y, DIRT[1] if (x * 3 + y) % 4 else DIRT[0])
+				continue
+			var o: Vector2 = cl["off"][i]
+			var t: float = 2.0 + tone[cl["near"][i]]
+			if o.y < -1.6:
+				t += 0.8
+			elif o.y > 1.4:
+				t -= 0.7
+			img.set_pixel(x, y, _pal(DIRT, t))
+	for i in 40:  # песчинки
+		var q := Vector2i(rng.randi_range(0, n - 1), rng.randi_range(0, n - 1))
+		if img.get_pixel(q.x, q.y) != DIRT[0]:
+			img.set_pixel(q.x, q.y, DIRT[4])
+	if not extras:
+		return img
+	for i in 9:  # корешки: тонкие извилистые линии
+		var p := Vector2(rng.randf() * n, rng.randf() * n)
+		var a := rng.randf_range(0.6, 2.5)
+		for k in rng.randi_range(8, 18):
+			a += rng.randf_range(-0.5, 0.5)
+			p += Vector2(cos(a), absf(sin(a)))
+			var q := Vector2i(posmod(int(p.x), n), posmod(int(p.y), n))
+			img.set_pixel(q.x, q.y, BARK[1])
+			img.set_pixel(q.x, posmod(q.y - 1, n), BARK[3] if k % 3 == 0 else DIRT[3])
+	for i in 12:  # камешки
+		var c := Vector2(rng.randf() * n, rng.randf() * n)
+		var rx := rng.randf_range(2.0, 3.2)
+		var ry := rx * rng.randf_range(0.6, 0.9)
+		for y in range(-4, 5):
+			for x in range(-4, 5):
+				var v := Vector2(x / rx, y / ry)
+				if v.length() > 1.0:
+					continue
+				var col: Color = STONE[2]
+				if v.length() > 0.72:
+					col = STONE[0] if v.y > -0.2 else STONE[1]
+				elif v.x + v.y < -0.4:
+					col = STONE[4] if v.length() < 0.5 else STONE[3]
+				img.set_pixel(posmod(int(c.x) + x, n), posmod(int(c.y) + y, n), col)
+	return img
+
+
+## Камень: крупные округлые глыбы с тёмными швами, светлым краем сверху слева и бликом.
+static func big_stone(rng: RandomNumberGenerator, pal: Array) -> Image:
+	var n := SIZE * TERRAIN
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var cl := _cells(rng, n, 13)
+	var tone := PackedFloat32Array()
+	for i in cl["count"]:
+		tone.append(rng.randf_range(-0.4, 0.4))
+	var light := Vector2(-1, -1).normalized()
+	for y in n:
+		for x in n:
+			var i: int = y * n + x
+			var e: float = cl["edge"][i]
+			var c: Color
+			if e < 1.0:
+				c = pal[0]
+			else:
+				var o: Vector2 = cl["off"][i]
+				var lit := o.normalized().dot(light)
+				var t: float = 2.1 + tone[cl["near"][i]]
+				if e < 2.4:
+					t += 1.1 if lit > 0.25 else (-0.9 if lit < -0.25 else 0.0)
+				else:
+					t += lit * 0.35
+				if (x * 7 + y * 13) % 29 == 0:
+					t -= 0.8  # трещинки и поры
+				c = _pal(pal, t)
+			img.set_pixel(x, y, c)
+	return img
+
+
+## Самородки руды поверх камня: 3–4 штуки 3–5 px, контур, тень и блик.
+static func make_ore_image(id: int, variant: int) -> Image:
+	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var rng := _rng(7000 + id * 10 + variant)
+	var pal: Array = [Color("0b0a10"), Color("1e1d28"), Color("3a3a4e"), Color("9aa0c0")] if id == Blocks.Id.COAL \
+		else [Color("4a1e10"), Color("b8652e"), Color("eaa262"), Color("fff0d0")]
+	_ore(img, rng, pal)
+	return img
+
+
+## Шапка дёрна: неровный верх (впадины до 2 px), толща 4–6 px, подтёки вниз на 2–4 px.
+## Верх светлее, к низу темнее, по краю тёмная кромка.
+static func make_cap_image(variant: int) -> Image:
+	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var rng := _rng(8000 + variant)
+	var top := PackedInt32Array()
+	var bottom := PackedInt32Array()
+	for x in SIZE:
+		top.append(0)
+		bottom.append(6)
+	# впадины сверху
+	var x := rng.randi_range(0, 3)
+	while x < SIZE:
+		var w := rng.randi_range(2, 4)
+		var dip := rng.randi_range(1, 2)
+		for k in w:
+			if x + k < SIZE:
+				top[x + k] = dip if k > 0 and k < w - 1 else dip - 1
+		x += w + rng.randi_range(3, 6)
+	# низ: волна и подтёки
+	x = 0
+	while x < SIZE:
+		var w := rng.randi_range(1, 3)
+		var drip := rng.randi_range(5, 7) if rng.randf() < 0.6 else rng.randi_range(8, 10)
+		for k in w:
+			if x + k < SIZE:
+				bottom[x + k] = drip - (1 if k == 0 or k == w - 1 else 0)
+		x += w
+	for xx in SIZE:
+		for y in range(top[xx], bottom[xx] + 1):
+			var depth := y - top[xx]
+			var t := 4.0 - depth * 0.55
+			if depth == 1 and (xx + variant) % 3 == 0:
+				t = 4.0
+			if (xx * 5 + y * 3 + variant) % 7 == 0:
+				t -= 0.8
+			var col := _pal(GRASS, t)
+			if y == bottom[xx]:
+				col = GRASS[0]
+			elif y == bottom[xx] - 1:
+				col = GRASS[1]
+			img.set_pixel(xx, y, col)
+		# тёмная кромка над впадиной не нужна: сверху светлый край
+		img.set_pixel(xx, top[xx], GRASS[4] if (xx + variant) % 4 else GRASS[3])
 	return img
 
 
@@ -99,14 +341,11 @@ static func make_block_image(id: int, variant := 0) -> Image:
 			pass
 		Blocks.Id.DIRT:
 			_dirt(img, rng)
-			_bevel(img, 0)
 		Blocks.Id.GRASS:
 			_dirt(img, rng)
-			_bevel(img, 0)
 			_grass_top(img, rng)
 		Blocks.Id.STONE:
 			_rocks(img, rng, STONE, 3)
-			_bevel(img, 0)
 		Blocks.Id.COAL:
 			_rocks(img, rng, STONE, 3)
 			_ore(img, rng, [Color("0b0a10"), Color("1e1d28"), Color("3a3a4e"), Color("9aa0c0")])
@@ -194,18 +433,6 @@ static func _dirt(img: Image, rng: RandomNumberGenerator) -> void:
 			img.set_pixel(q.x, q.y, DIRT[4])
 
 
-## Еле заметная граница блока: светлый верх-лево, тёмный низ-право.
-## from_y — с какой строки начинать (у дёрна сверху трава).
-static func _bevel(img: Image, from_y: int) -> void:
-	for i in SIZE:
-		if i >= from_y:
-			_blend(img, 0, i, Color(1, 0.9, 0.7, 0.10))
-			_blend(img, SIZE - 1, i, Color(0.05, 0.0, 0.05, 0.28))
-		_blend(img, i, SIZE - 1, Color(0.05, 0.0, 0.05, 0.32))
-		if from_y == 0:
-			_blend(img, i, 0, Color(1, 0.9, 0.7, 0.12))
-
-
 ## Толстый яркий дёрн с подтёками травы вниз по земле.
 static func _grass_top(img: Image, rng: RandomNumberGenerator) -> void:
 	var x := 0
@@ -280,35 +507,37 @@ static func _rocks(img: Image, rng: RandomNumberGenerator, pal: Array, count: in
 		img.set_pixel(q.x, q.y, pal[4])
 
 
-## Самородки: обведённые, с бликом. pal: [контур, тень, цвет, блик].
+## Самородки: 2–3 неровных комка 4–6 px, контур, тень снизу справа, блик сверху слева.
+## pal: [контур, тень, цвет, блик].
 static func _ore(img: Image, rng: RandomNumberGenerator, pal: Array) -> void:
-	var spots := [Vector2i(4, 4), Vector2i(11, 5), Vector2i(6, 11), Vector2i(12, 12)]
-	var skip := rng.randi_range(0, 3)
-	for si in spots.size():
-		if si == skip:
-			continue
-		var c: Vector2i = spots[si] + Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
-		var r := rng.randf_range(1.8, 2.6)
+	var spots := [Vector2(4.0, 4.0), Vector2(11.5, 5.0), Vector2(5.0, 11.5), Vector2(11.5, 11.5)]
+	spots.shuffle()
+	var count := rng.randi_range(2, 3)
+	for si in count:
+		var c: Vector2 = spots[si] + Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-1.5, 1.5))
+		var r := rng.randf_range(2.6, 3.3)
+		var squash := rng.randf_range(0.75, 1.0)
 		var shape := {}
-		for y in range(-3, 4):
-			for x in range(-3, 4):
-				if Vector2(x, y).length() <= r:
+		for y in range(-4, 5):
+			for x in range(-4, 5):
+				var v := Vector2(x + 0.5, (y + 0.5) / squash)
+				if v.length() <= r:
 					shape[Vector2i(x, y)] = true
 		for q in shape:
-			var p: Vector2i = c + q
+			var p: Vector2i = Vector2i(c) + q
 			if p.x < 0 or p.y < 0 or p.x >= SIZE or p.y >= SIZE:
 				continue
 			var t: Color = pal[2]
 			if q.x + q.y >= 2:
 				t = pal[1]
 			elif q.x + q.y <= -2:
-				t = pal[3]
+				t = pal[3] if q.x + q.y <= -3 else pal[2].lerp(pal[3], 0.5)
 			var border := false
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				if not shape.has(q + d):
 					border = true
-			if border and q.x + q.y > -2:
-				t = pal[0]
+			if border:
+				t = pal[0] if q.x + q.y > -2 else pal[1]
 			img.set_pixel(p.x, p.y, t)
 
 
