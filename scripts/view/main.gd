@@ -37,6 +37,15 @@ func _ready() -> void:
 	var horizon := 720.0 / ZOOM - 20.0
 	backdrop.setup(horizon, 1)
 	backdrop.add_ground(horizon, 1280.0 / ZOOM)
+	# герой стоит на земле в меню
+	var hero := Player.new()
+	var frame := hero.make_frame(0, false)
+	hero.free()
+	var hs := Sprite2D.new()
+	hs.texture = ImageTexture.create_from_image(frame)
+	hs.centered = false
+	hs.position = Vector2(round(1280.0 / ZOOM * 0.24), horizon - frame.get_height() + 1)
+	backdrop.add_child(hs)
 	_show_menu()
 
 
@@ -63,22 +72,33 @@ func _show_menu() -> void:
 		box.add_child(_label("Мир сохранён более новой версией игры.\nОбновите игру, чтобы продолжить.", 20))
 	elif WorldSave.exists(SAVE_PATH):
 		box.add_child(_label("Сохранение не читается.", 20))
-	var hint := _label("Код мира", 20)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(hint)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
+	# поле кода: подпись и цифры в одной рамке в стиле слотов
+	var code_box := PanelContainer.new()
+	var csb := PixelUI.frame_style(PixelUI.SLATE).duplicate() as StyleBoxTexture
+	csb.set_content_margin_all(12)
+	csb.content_margin_left = 18
+	code_box.add_theme_stylebox_override("panel", csb)
+	row.add_child(code_box)
+	var code_col := VBoxContainer.new()
+	code_col.add_theme_constant_override("separation", 2)
+	code_box.add_child(code_col)
+	var hint := _label("Код мира", 20)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	hint.add_theme_color_override("font_color", Color("f2c24a"))
+	code_col.add_child(hint)
 	_code_edit = LineEdit.new()
 	_code_edit.text = str(randi() % 1000000)
-	_code_edit.placeholder_text = "Код мира"
-	_code_edit.custom_minimum_size = Vector2(260, 90)
+	_code_edit.placeholder_text = "123456"
+	_code_edit.custom_minimum_size = Vector2(240, 44)
 	_code_edit.add_theme_font_override("font", PixelUI.font())
 	_code_edit.add_theme_font_size_override("font_size", 30)
-	_code_edit.add_theme_stylebox_override("normal", PixelUI.frame_style(PixelUI.SLATE))
-	_code_edit.add_theme_stylebox_override("focus", PixelUI.frame_style(PixelUI.GOLD))
+	_code_edit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	_code_edit.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	_code_edit.text_changed.connect(func(_t: String) -> void: _reset_confirm())
-	row.add_child(_code_edit)
+	code_col.add_child(_code_edit)
 	_new_btn = _button("Новый мир")
 	_new_btn.pressed.connect(_new_world_pressed)
 	row.add_child(_new_btn)
@@ -183,7 +203,8 @@ func start_world(w: WorldData, player_pos: Vector2) -> void:
 	var sx := (WorldGenerator.SPAWN_FROM + WorldGenerator.SPAWN_TO) / 2
 	var ground := WorldGenerator.surface_y(w, sx) * TILE
 	backdrop.scale = Vector2.ONE
-	backdrop.setup(ground, w.seed, ground - Player.H / 2.0 + CAM_OFFSET_Y - _view_size().y / 2.0)
+	# верх экрана для параллакса считается как у Parallax2D: центр камеры минус половина окна без масштаба
+	backdrop.setup(ground, w.seed, ground - Player.H / 2.0 + CAM_OFFSET_Y - get_viewport().get_visible_rect().size.y / 2.0)
 	view = WorldView.new()
 	add_child(view)
 	view.setup(w)
@@ -206,6 +227,7 @@ func start_world(w: WorldData, player_pos: Vector2) -> void:
 	_add_lighting()
 	view.update_view(player.position, _view_size())
 	var hud := CanvasLayer.new()
+	hud.layer = 5
 	add_child(hud)
 	touch = TouchControls.new()
 	touch.screen_to_cell = screen_to_cell
@@ -237,14 +259,13 @@ func _add_portrait(hud: CanvasLayer, seed: int) -> void:
 	head.resize(head.get_width() * 4, head.get_height() * 4, Image.INTERPOLATE_NEAREST)
 	face.texture = ImageTexture.create_from_image(head)
 	frame.add_child(face)
-	# код мира на полупрозрачной подложке
+	# код мира в рамке того же стиля, что слоты
 	var plate := PanelContainer.new()
-	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color(0.06, 0.05, 0.12, 0.55)
-	psb.set_corner_radius_all(4)
-	psb.set_content_margin_all(10)
-	psb.content_margin_left = 14
-	psb.content_margin_right = 14
+	var psb := PixelUI.frame_style(PixelUI.SLATE).duplicate() as StyleBoxTexture
+	psb.set_content_margin_all(14)
+	psb.content_margin_left = 18
+	psb.content_margin_right = 18
+	psb.modulate_color = Color(1, 1, 1, 0.85)
 	plate.add_theme_stylebox_override("panel", psb)
 	plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var code := _label("Код мира\n%d" % seed, 20)
@@ -279,8 +300,9 @@ func _add_lighting() -> void:
 	var g := Gradient.new()
 	g.set_color(0, Color(1, 1, 1, 1))
 	g.set_color(1, Color(1, 1, 1, 0))
-	g.add_point(0.3, Color(1, 1, 1, 0.8))
-	g.add_point(0.65, Color(1, 1, 1, 0.3))
+	g.add_point(0.25, Color(1, 1, 1, 0.92))
+	g.add_point(0.55, Color(1, 1, 1, 0.45))
+	g.add_point(0.8, Color(1, 1, 1, 0.12))
 	var tex := GradientTexture2D.new()
 	tex.gradient = g
 	tex.fill = GradientTexture2D.FILL_RADIAL
@@ -289,8 +311,9 @@ func _add_lighting() -> void:
 	tex.width = 256
 	tex.height = 256
 	_lamp.texture = tex
-	_lamp.texture_scale = 1.7
-	_lamp.color = Color(1.0, 0.82, 0.58)
+	_lamp.texture_scale = 1.0
+	# тёплый, но почти белый: герой не перекрашивается
+	_lamp.color = Color(1.0, 0.9, 0.76)
 	player.add_child(_lamp)
 	_update_lighting()
 
@@ -299,8 +322,8 @@ func _update_lighting() -> void:
 	var c := camera.get_screen_center_position() if camera.is_inside_tree() else player.position
 	var depth := c.y / TILE - view.surface_row(int(c.x / TILE))
 	var dark := clampf((depth - 3.0) / 30.0, 0.0, 1.0)
-	_shade.color = Color.WHITE.lerp(Color(0.2, 0.18, 0.26), dark)
-	_lamp.energy = dark * 1.5
+	_shade.color = Color.WHITE.lerp(Color(0.035, 0.03, 0.06), dark)
+	_lamp.energy = dark * 1.0
 	_lamp.visible = dark > 0.01
 
 

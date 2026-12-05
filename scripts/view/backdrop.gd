@@ -43,17 +43,16 @@ func setup(horizon_y: float, seed: int, ref_top := 0.0) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed, 77])
 	# Над землёй у старта видно ~190 px мира: горы в середине неба, лес у горизонта.
-	_add_layer(_image_sprite(make_clouds(rng), horizon_y - 250), Vector2(0.05, 0.5), Vector2(-5, 0), Color(0, 0, 0, 0))
-	_add_layer(_image_sprite(make_mountains(seed), horizon_y - 132), Vector2(0.1, 0.8), Vector2.ZERO, MOUNT_HAZE)
-	_add_layer(_image_sprite(make_mist(Color("c4e2f6"), 50), horizon_y - 95), Vector2(0.15, 0.84), Vector2.ZERO, Color(0, 0, 0, 0))
-	_add_layer(_image_sprite(make_pines(seed), horizon_y - 128), Vector2(0.2, 0.88), Vector2.ZERO, PINE[0])
-	_add_layer(_image_sprite(make_mist(Color("b2d6ea"), 40), horizon_y - 66), Vector2(0.26, 0.9), Vector2.ZERO, Color(0, 0, 0, 0))
-	_add_layer(_image_sprite(make_forest(seed, 1, MID_FOREST, 0.0), horizon_y - 112), Vector2(0.32, 0.92), Vector2.ZERO, MID_FOREST[0])
-	_add_layer(_image_sprite(make_mist(Color("a8d0e4"), 36), horizon_y - 44), Vector2(0.38, 0.93), Vector2.ZERO, Color(0, 0, 0, 0))
-	_add_layer(_image_sprite(make_forest(seed, 2, NEAR_FOREST, 1.0), horizon_y - 104), Vector2(0.46, 0.95), Vector2.ZERO, NEAR_FOREST[0])
+	_add_layer(_image_sprite(make_clouds(rng), horizon_y - 200), Vector2(0.05, 0.5), Vector2(-5, 0), Color(0, 0, 0, 0))
+	_add_layer(_image_sprite(make_mountains(seed), horizon_y - 160), Vector2(0.1, 0.8), Vector2.ZERO, MOUNT_HAZE)
+	_add_layer(_image_sprite(make_mist(Color("c4e2f6"), 50), horizon_y - 85), Vector2(0.15, 0.84), Vector2.ZERO, Color(0, 0, 0, 0))
+	_add_layer(_image_sprite(make_pines(seed), horizon_y - 120), Vector2(0.2, 0.88), Vector2.ZERO, PINE[0])
+	_add_layer(_image_sprite(make_mist(Color("b2d6ea"), 40), horizon_y - 55), Vector2(0.26, 0.9), Vector2.ZERO, Color(0, 0, 0, 0))
+	_add_layer(_image_sprite(make_forest(seed, 1, MID_FOREST, 0.0), horizon_y - 104), Vector2(0.32, 0.92), Vector2.ZERO, MID_FOREST[0])
+	_add_layer(_image_sprite(make_mist(Color("a8d0e4"), 36), horizon_y - 36), Vector2(0.38, 0.93), Vector2.ZERO, Color(0, 0, 0, 0))
+	_add_layer(_image_sprite(make_forest(seed, 2, NEAR_FOREST, 1.0), horizon_y - 93), Vector2(0.46, 0.95), Vector2.ZERO, NEAR_FOREST[0])
 
 
-## Полоса земли с дёрном и кустами для главного меню (там нет мира).
 func add_ground(top: float, width: float) -> void:
 	var w := int(width) + 16
 	var h := 40
@@ -110,15 +109,15 @@ func _add_layer(sprite: Sprite2D, scale: Vector2, autoscroll: Vector2, fill: Col
 
 # --- картинки слоёв ----------------------------------------------------------
 
-const MOUNT_LIT := [Color("7f8fd0"), Color("9aaae0"), Color("b6c2ec")]
-const MOUNT_SHADE := [Color("4c5596"), Color("5e68a8"), Color("707cb8")]
+const MOUNT_LIT := [Color("7896d6"), Color("90ade2"), Color("acc4ee")]
+const MOUNT_SHADE := [Color("4862a6"), Color("5872b2"), Color("6a84be")]
 const SNOW_LIT := Color("f4f7ff")
-const SNOW_SHADE := Color("b9c5ec")
+const SNOW_SHADE := Color("b2c6ee")
 const MOUNT_HAZE := Color("8fb8e6")
 const PINE := [Color("4a7c98"), Color("5588a2"), Color("6c9eb4"), Color("43718e")]
 ## Палитры лесов: [заливка снизу, контур, тень, основной, свет, блик].
-const MID_FOREST := [Color("3a7468"), Color("2f5f5a"), Color("3f7c6c"), Color("4f9474"), Color("68ac82"), Color("86c494")]
-const NEAR_FOREST := [Color("24543a"), Color("173f2c"), Color("2a6a3a"), Color("3c8642"), Color("5aa64c"), Color("84c45a")]
+const MID_FOREST := [Color("4d7f8c"), Color("3d6878"), Color("4a7c88"), Color("588e94"), Color("6ea4a4"), Color("88b8b4")]
+const NEAR_FOREST := [Color("335f58"), Color("234a44"), Color("336a56"), Color("3f7c5c"), Color("559462"), Color("74ac70")]
 
 
 ## Полоса дымки: прозрачная сверху и снизу, плотнее посередине.
@@ -248,11 +247,11 @@ static func make_forest(seed: int, salt: int, pal: Array, near: float) -> Image:
 	while x < W:
 		var base: float = ground.call(x)
 		if rng.randf() < 0.35:
-			pines.append([x, int(base) + 4, rng.randi_range(34, 58) + int(near * 10)])
+			pines.append([x, int(base) + 4, rng.randi_range(30, 48) + int(near * 6)])
 			x += rng.randi_range(9, 16)
 			continue
 		var r := rng.randf_range(9, 14) + near * 3.0
-		var cy := base - rng.randf_range(26, 52) - near * 6.0
+		var cy := base - rng.randf_range(20, 40) - near * 4.0
 		for y in range(int(cy), mini(int(base) + 2, H)):  # ствол
 			for dx in 2:
 				img.set_pixel(posmod(x + dx, W), y, Color("3a2a20").lerp(pal[1], 0.4) if dx == 0 else Color("25190f").lerp(pal[1], 0.4))
@@ -323,9 +322,9 @@ static func make_clouds(rng: RandomNumberGenerator) -> Image:
 	var light := Color("e4eefa")
 	var mid := Color("bcd2ee")
 	var dark := Color("94b2de")
-	for i in 7:
-		var cx := rng.randf_range(0, W)
-		var base := rng.randf_range(60, 180)
+	for i in 10:
+		var cx := (i + rng.randf_range(0.1, 0.9)) * W / 10.0
+		var base := rng.randf_range(45, 120)
 		var width := rng.randf_range(50, 110)
 		var puffs: Array = []
 		var k := 0.0
@@ -333,10 +332,17 @@ static func make_clouds(rng: RandomNumberGenerator) -> Image:
 			var r := rng.randf_range(9, 20) * (1.0 - absf(k / width - 0.5))
 			puffs.append([Vector2(cx + k - width / 2.0, base - r * 0.6), maxf(r, 6.0)])
 			k += rng.randf_range(8, 14)
-		for y in range(maxi(int(base) - 40, 0), int(base) + 1):
+		for y in range(maxi(int(base) - 40, 0), mini(int(base) + 4, H)):
 			for x in range(int(cx - width / 2.0 - 25), int(cx + width / 2.0 + 25)):
 				var p := Vector2(x + 0.5, y + 0.5)
 				if p.y > base:
+					# тень под облаком: полупрозрачная полоса под плоским низом
+					var q := Vector2(p.x, base - 0.5)
+					var cover := -INF
+					for pf in puffs:
+						cover = maxf(cover, pf[1] - q.distance_to(pf[0]))
+					if cover >= 1.0 and p.y < base + 3.0:
+						img.set_pixel(posmod(x, W), y, Color(0.36, 0.46, 0.7, 0.35))
 					continue
 				var best := -INF
 				for pf in puffs:

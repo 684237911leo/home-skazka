@@ -73,7 +73,8 @@ static func render(info: Dictionary, seed: int) -> Dictionary:
 	var ground_y := base_c.y + TILE / 2.0
 	for y in range(int(top_c.y - TILE / 2.0), int(ground_y) + 3):
 		var from_ground := ground_y - y
-		var half := 6.5 + clampf(7.0 - from_ground, 0.0, 7.0) * 0.6
+		var flare := clampf(1.0 - from_ground / 14.0, 0.0, 1.0)
+		var half := 6.0 + flare * flare * 8.0
 		var sway := sin(y * 0.09) * 0.8
 		var cx := base_c.x + sway
 		for x in range(int(cx - half), int(cx + half) + 1):
@@ -90,28 +91,39 @@ static func render(info: Dictionary, seed: int) -> Dictionary:
 			if (y * 13 + x * 7) % 41 == 0:
 				t -= 1.2  # сучок
 			_px(img, kind, W, x, y, PixelArt._pal(BARK, t), 1)
-	# корни по сторонам у земли
+	# корни: расходятся от основания и уходят в землю, к концу тоньше
 	for side in [-1, 1]:
-		for k in 7:
-			var x := int(base_c.x + side * (8 + k))
-			var hgt := maxi(3 - k / 2, 1)
-			for dy in hgt:
-				var y := int(ground_y) - dy + 1
-				if x >= 0 and x < W and y >= 0 and y < H:
-					_px(img, kind, W, x, y, BARK[3] if dy == hgt - 1 else BARK[1], 1)
+		for root in 2:
+			var p := Vector2(base_c.x + side * (8.0 + root * 2.0), ground_y - 3.0 + root)
+			var len := rng.randi_range(9, 14) - root * 3
+			for k in len:
+				p += Vector2(side * 1.0, 0.25 + root * 0.2)
+				var thick := maxi(3 - k * 3 / len, 1)
+				for dy in thick:
+					var col: Color = BARK[3] if dy == 0 else (BARK[2] if dy == 1 else BARK[1])
+					_px(img, kind, W, int(p.x), int(p.y) + dy, col, 1)
 	# ветки: в крону и наружу, на концах пучки листвы
 	var tips: Array[Vector2] = []
 	var low_leaf := top_c.y
 	for l in info["leaves"]:
 		low_leaf = maxf(low_leaf, to_local.call(l).y)
-	for side in [-1, 1]:
-		var p := Vector2(base_c.x + side * 3, low_leaf + rng.randf_range(2.0, 8.0))
-		var len := rng.randi_range(11, 16)
+	# 1–2 ветки ниже кроны, видны целиком, на конце пучок листвы
+	var sides := [-1, 1]
+	sides.shuffle()
+	var count := 2 if ground_y - low_leaf > 70.0 else 1
+	for si in count:
+		var side: int = sides[si]
+		var from_y := low_leaf + rng.randf_range(14.0, 24.0)
+		if from_y > ground_y - 24.0:
+			continue
+		var p := Vector2(base_c.x + side * 4, from_y)
+		var len := rng.randi_range(12, 17)
 		for k in len:
-			p += Vector2(side * 1.0, -0.55)
-			for dy in range(0, 3):
+			p += Vector2(side * 1.0, -0.6)
+			var thick := 3 if k < len / 2 else 2
+			for dy in thick:
 				_px(img, kind, W, int(p.x), int(p.y) + dy, BARK[3] if dy == 0 else (BARK[2] if dy == 1 else BARK[1]), 1)
-		tips.append(p + Vector2(side * 2.0, -3.0))
+		tips.append(p + Vector2(side * 2.0, -4.0))
 	# --- крона из кластеров
 	var pts: Array[Vector2] = []
 	for l in leaves:
@@ -241,6 +253,8 @@ static func _clumps(img: Image, kind: PackedByteArray, W: int, H: int, crown: Pa
 			if q.x >= 0 and q.y >= 0 and q.x < W and q.y < H and crown[q.y * W + q.x] > 0:
 				depth += 0.25
 		var base := 2.9 + g * 1.4 - depth * 0.5
+		var under := clampf((c.y - (hi.y - 14.0)) / 14.0, 0.0, 1.0)
+		base -= under * 1.0  # низ кроны в тени
 		for y in range(int(c.y - r) - 1, int(c.y + r) + 2):
 			for x in range(int(c.x - r) - 1, int(c.x + r) + 2):
 				if x < 0 or y < 0 or x >= W or y >= H:

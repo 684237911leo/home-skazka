@@ -42,8 +42,8 @@ const EDGE_DOWN := 4
 const EDGE_LEFT := 8
 
 ## Палитры от тёмного к светлому.
-const GRASS := [Color("24541c"), Color("3f8a1e"), Color("62b02a"), Color("8cd236"), Color("bfee5c")]
-const DIRT := [Color("2a1409"), Color("4a2812"), Color("6e4020"), Color("8e5a2c"), Color("b07a3e")]
+const GRASS := [Color("1e4418"), Color("33702a"), Color("4c8c2c"), Color("72aa34"), Color("c2d24a")]
+const DIRT := [Color("24150e"), Color("3e2618"), Color("5a3a24"), Color("765030"), Color("9a7048")]
 const STONE := [Color("2c2c3c"), Color("4a4d62"), Color("676c86"), Color("868ca6"), Color("aeb4ca")]
 const BEDROCK := [Color("0f0b16"), Color("1d1629"), Color("2d2440"), Color("3f3458"), Color("54486e")]
 const BARK := [Color("26140c"), Color("432414"), Color("643a1e"), Color("845026"), Color("a46a34")]
@@ -104,12 +104,12 @@ static func make_back_terrain_atlas() -> Image:
 	for b in Back.size():
 		var t: Image
 		if b == Back.DIRT:
-			t = big_dirt(_rng(41), false)
-			_flatten(t, Color("2a1712"), 0.62)
+			t = _fine(_rng(41), DIRT)
+			_flatten(t, Color("1c1018"), 0.7)
 		else:
-			t = big_stone(_rng(42 + b), STONE)
-			var tints := {Back.STONE: Color("1b1a30"), Back.STONE_DEEP: Color("1a1432"), Back.STONE_ABYSS: Color("1f0f38")}
-			_flatten(t, tints[b], 0.68)
+			t = _fine(_rng(42 + b), STONE)
+			var tints := {Back.STONE: Color("10122a"), Back.STONE_DEEP: Color("110e2a"), Back.STONE_ABYSS: Color("150a2c")}
+			_flatten(t, tints[b], 0.78)
 		img.blit_rect(t, Rect2i(0, 0, n, n), Vector2i(n * b, 0))
 	return img
 
@@ -121,6 +121,26 @@ static func _flatten(img: Image, c: Color, amount: float) -> void:
 			var p := img.get_pixel(x, y)
 			var mid := Color(p.r * 0.5 + 0.25 * 0.5, p.g * 0.5 + 0.2 * 0.5, p.b * 0.5 + 0.2 * 0.5)
 			img.set_pixel(x, y, mid.lerp(c, amount))
+
+
+## Мелкая фактура стены без швов: зёрна 3–4 px разных тонов и редкие крапинки.
+static func _fine(rng: RandomNumberGenerator, pal: Array) -> Image:
+	var n := SIZE * TERRAIN
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var cl := _cells(rng, n, 36)
+	var tone := PackedFloat32Array()
+	for i in cl["count"]:
+		tone.append(rng.randf_range(-0.6, 0.6))
+	for y in n:
+		for x in n:
+			var i: int = y * n + x
+			var t: float = 2.0 + tone[cl["near"][i]]
+			if (cl["off"][i] as Vector2).y < -1.0:
+				t += 0.3
+			if (x * 31 + y * 17) % 37 == 0:
+				t -= 0.8
+			img.set_pixel(x, y, _pal(pal, t))
+	return img
 
 
 ## Ячеистый шум с переносом по краям: для каждой точки ближайший и второй центр.
@@ -173,16 +193,23 @@ static func big_dirt(rng: RandomNumberGenerator, extras := true) -> Image:
 	var cl := _cells(rng, n, 22)
 	var tone := PackedFloat32Array()
 	for i in cl["count"]:
-		tone.append(rng.randf_range(-0.45, 0.45))
+		tone.append(rng.randf_range(-0.35, 0.35))
+	# крупные пятна светлее и темнее (2–3 тона по массиву), бесшовно по периоду
+	var fn := FastNoiseLite.new()
+	fn.seed = rng.randi()
+	fn.frequency = 1.0 / 40.0
 	for y in n:
 		for x in n:
 			var i: int = y * n + x
 			var e: float = cl["edge"][i]
-			if e < 0.9:
-				img.set_pixel(x, y, DIRT[1] if (x * 3 + y) % 4 else DIRT[0])
+			var a := x / float(n) * TAU
+			var b := y / float(n) * TAU
+			var big := fn.get_noise_3d(cos(a) * 20.0, sin(a) * 20.0 + cos(b) * 20.0, sin(b) * 20.0) * 1.3
+			if e < 0.9 and (x + y) % 2 == 0:
+				img.set_pixel(x, y, DIRT[1] if big > -0.2 else DIRT[0])
 				continue
 			var o: Vector2 = cl["off"][i]
-			var t: float = 2.0 + tone[cl["near"][i]]
+			var t: float = 2.0 + tone[cl["near"][i]] + big
 			if o.y < -1.6:
 				t += 0.8
 			elif o.y > 1.4:
@@ -194,6 +221,14 @@ static func big_dirt(rng: RandomNumberGenerator, extras := true) -> Image:
 			img.set_pixel(q.x, q.y, DIRT[4])
 	if not extras:
 		return img
+	for i in 14:  # включения: светлая глина и тёмный перегной
+		var c := Vector2i(rng.randi_range(0, n - 1), rng.randi_range(0, n - 1))
+		var light := i % 2 == 0
+		for k in rng.randi_range(3, 6):
+			var q := c + Vector2i(rng.randi_range(-2, 2), rng.randi_range(-1, 1))
+			img.set_pixel(posmod(q.x, n), posmod(q.y, n), DIRT[4] if light else DIRT[0])
+			if light:
+				img.set_pixel(posmod(q.x, n), posmod(q.y + 1, n), DIRT[3])
 	for i in 9:  # корешки: тонкие извилистые линии
 		var p := Vector2(rng.randf() * n, rng.randf() * n)
 		var a := rng.randf_range(0.6, 2.5)
@@ -225,7 +260,7 @@ static func big_dirt(rng: RandomNumberGenerator, extras := true) -> Image:
 static func big_stone(rng: RandomNumberGenerator, pal: Array) -> Image:
 	var n := SIZE * TERRAIN
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var cl := _cells(rng, n, 13)
+	var cl := _cells(rng, n, 20)
 	var tone := PackedFloat32Array()
 	for i in cl["count"]:
 		tone.append(rng.randf_range(-0.4, 0.4))
@@ -638,14 +673,15 @@ static func make_edge_image(mask: int) -> Image:
 	var dark := Color(OUTLINE, 0.7)
 	for i in SIZE:
 		if mask & EDGE_UP:
-			_blend(img, i, 1, Color(1, 0.95, 0.8, 0.28))
+			_blend(img, i, 1, Color(1, 0.94, 0.78, 0.42))
+			_blend(img, i, 2, Color(1, 0.94, 0.78, 0.16))
 		if mask & EDGE_LEFT:
-			_blend(img, 1, i, Color(1, 0.95, 0.8, 0.14))
+			_blend(img, 1, i, Color(1, 0.94, 0.78, 0.2))
 		if mask & EDGE_DOWN:
-			_blend(img, i, SIZE - 2, Color(0.05, 0, 0.1, 0.3))
-			_blend(img, i, SIZE - 3, Color(0.05, 0, 0.1, 0.12))
+			_blend(img, i, SIZE - 2, Color(0.04, 0.02, 0.12, 0.45))
+			_blend(img, i, SIZE - 3, Color(0.04, 0.02, 0.12, 0.22))
 		if mask & EDGE_RIGHT:
-			_blend(img, SIZE - 2, i, Color(0.05, 0, 0.1, 0.22))
+			_blend(img, SIZE - 2, i, Color(0.04, 0.02, 0.12, 0.3))
 	for i in SIZE:
 		if mask & EDGE_UP:
 			img.set_pixel(i, 0, dark)
@@ -681,7 +717,8 @@ static func make_shadow_image(mask: int) -> Image:
 	return img
 
 
-## Трава свисает по открытым бокам дёрна (используются биты лево/право).
+## Трава свисает по открытым бокам дёрна бахромой: прядки разной длины,
+## светлые у верха, тёмные к кончикам (используются биты лево/право).
 static func make_overhang_image(mask: int) -> Image:
 	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
 	var rng := _rng(6000 + mask)
@@ -690,13 +727,17 @@ static func make_overhang_image(mask: int) -> Image:
 			continue
 		for k in 3:
 			var x: int = k if side == EDGE_LEFT else SIZE - 1 - k
-			var len := 9 - k * 2 + rng.randi_range(-1, 2)
+			var len := 11 - k * 4 + rng.randi_range(-2, 2)
+			if k == 2 and rng.randf() < 0.5:
+				continue
 			for y in len:
-				var c: Color = GRASS[3] if k > 0 or side == EDGE_LEFT else GRASS[2]
+				var t := 3.6 - y * 0.25 - (0.6 if k == 0 else 0.0)
+				var c := _pal(GRASS, t)
 				if y >= len - 1:
-					c = GRASS[1]
+					c = GRASS[0]
 				img.set_pixel(x, y, c)
-			img.set_pixel(x, len, Color(OUTLINE, 0.6))
+			if len < SIZE:
+				img.set_pixel(x, len, Color(OUTLINE, 0.55))
 	return img
 
 

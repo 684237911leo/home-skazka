@@ -21,6 +21,8 @@ var _props: TileMapLayer
 var _ore: TileMapLayer
 var _cap: TileMapLayer
 var _shade: TileMapLayer
+## Слабое свечение руды: копия рудного слоя в своём слое холста, где нет затемнения глубины.
+var _ore_glow: TileMapLayer
 var _cracks: Array[ImageTexture] = []
 var _loaded := {}  # Vector2i -> true
 ## Исходная поверхность по колонкам: выше неё за пустой клеткой небо, ниже — стена.
@@ -61,6 +63,17 @@ func setup(w: WorldData) -> void:
 		_leaves = _layer(ts, false)
 		_tree_layer = Node2D.new()
 		add_child(_tree_layer)
+		var glow_canvas := CanvasLayer.new()
+		glow_canvas.layer = 1
+		glow_canvas.follow_viewport_enabled = true
+		add_child(glow_canvas)
+		_ore_glow = TileMapLayer.new()
+		_ore_glow.tile_set = ts
+		_ore_glow.modulate = Color(1, 1, 1, 0.3)
+		var mat := CanvasItemMaterial.new()
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		_ore_glow.material = mat
+		glow_canvas.add_child(_ore_glow)
 		for i in 4:
 			_cracks.append(ImageTexture.create_from_image(PixelArt.make_crack_image(i)))
 	_place_edge_walls()
@@ -214,7 +227,7 @@ func _unload_chunk(ch: Vector2i) -> void:
 	for y in range(y0, y0 + CHUNK):
 		for x in range(x0, x0 + CHUNK):
 			var c := Vector2i(x, y)
-			for l in [_front, _back, _shadow, _edges, _deco, _overhang, _leaves, _props, _ore, _cap, _shade]:
+			for l in [_front, _back, _shadow, _edges, _deco, _overhang, _leaves, _props, _ore, _cap, _shade, _ore_glow]:
 				l.erase_cell(c)
 
 
@@ -274,9 +287,12 @@ func _draw_cell(c: Vector2i) -> void:
 	else:
 		_front.set_cell(c, _src_for(id), _front_coords(c, id))
 	if id == Blocks.Id.COAL or id == Blocks.Id.IRON:
-		_ore.set_cell(c, 0, Vector2i((0 if id == Blocks.Id.COAL else 3) + _hash(c) % 3, PixelArt.ROW_ORE))
+		var oc := Vector2i((0 if id == Blocks.Id.COAL else 3) + _hash(c) % 3, PixelArt.ROW_ORE)
+		_ore.set_cell(c, 0, oc)
+		_ore_glow.set_cell(c, 0, oc)
 	else:
 		_ore.erase_cell(c)
+		_ore_glow.erase_cell(c)
 	if id == Blocks.Id.GRASS:
 		_cap.set_cell(c, 0, Vector2i(_hash(c) % PixelArt.CAP_VARIANTS, PixelArt.ROW_CAP))
 	else:
@@ -288,7 +304,13 @@ func _draw_cell(c: Vector2i) -> void:
 		if id == Blocks.Id.GRASS:
 			edge &= ~PixelArt.EDGE_UP
 	_set_or_erase(_edges, c, edge, PixelArt.ROW_EDGES)
-	var hang := edge & (PixelArt.EDGE_LEFT | PixelArt.EDGE_RIGHT) if id == Blocks.Id.GRASS else 0
+	# бахрома дёрна свисает с уступа наружу — рисуется в пустой клетке рядом
+	var hang := 0
+	if not Blocks.is_solid(id):
+		if world.get_block(c + Vector2i.LEFT) == Blocks.Id.GRASS:
+			hang |= PixelArt.EDGE_LEFT
+		if world.get_block(c + Vector2i.RIGHT) == Blocks.Id.GRASS:
+			hang |= PixelArt.EDGE_RIGHT
 	_set_or_erase(_overhang, c, hang, PixelArt.ROW_OVERHANG)
 	# Крона: листва и ствол внутри кроны рисуются крупными пушистыми шарами.
 	var leafy := id == Blocks.Id.LEAVES
@@ -378,11 +400,13 @@ func _update_shade(r: Rect2i) -> void:
 			if not world.in_bounds(c) or not _loaded.has(_chunk_of(c)):
 				continue
 			var d := dist[y * w + x]
-			if d <= 1:
+			if d <= 0:
 				_shade.erase_cell(c)
 				continue
 			var depth := c.y - _surface[c.x]
-			var a: float = [0.0, 0.0, 0.14, 0.27, 0.4][mini(d, 4)] + clampf((depth - 3) / 40.0, 0.0, 1.0) * 0.22
+			# под дёрном за 2–3 блока заметно темнеет, дальше вглубь ещё немного
+			var a: float = [0.0, 0.0, 0.12, 0.24, 0.36][mini(d, 4)] \
+				+ (clampf((depth - 1) / 3.0, 0.0, 1.0) * 0.18 + clampf((depth - 4) / 40.0, 0.0, 1.0) * 0.18) * (0.5 if d <= 1 else 1.0)
 			var k := clampi(int(round(a / PixelArt.SHADE_MAX * (PixelArt.SHADE_LEVELS - 1))), 0, PixelArt.SHADE_LEVELS - 1)
 			if k == 0:
 				_shade.erase_cell(c)

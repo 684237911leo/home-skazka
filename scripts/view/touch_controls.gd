@@ -159,35 +159,47 @@ func _block_rect(i: int) -> Rect2:
 
 
 func _mode_rect() -> Rect2:
-	var w := BTN * 2.0
-	return Rect2(_block_rect(0).position.x - GAP - w, GAP, w, BTN)
+	return Rect2(_block_rect(0).position.x - GAP - BTN, GAP, BTN, BTN)
+
+
+## Полупрозрачная рамка в стиле слотов.
+func _ghost_frame(pal: Array, alpha: float) -> StyleBoxTexture:
+	var sb := PixelUI.frame_style(pal).duplicate() as StyleBoxTexture
+	sb.modulate_color = Color(1, 1, 1, alpha)
+	return sb
+
+
+var _frames := {}
+
+
+func _frame(pal: Array, alpha: float) -> StyleBoxTexture:
+	var key := str(pal) + str(alpha)
+	if not _frames.has(key):
+		_frames[key] = _ghost_frame(pal, alpha)
+	return _frames[key]
 
 
 func _draw() -> void:
-	var font := PixelUI.font()
-	# джойстик: пиксельное кольцо и ручка
-	var base := _joy_origin if _joy_index >= 0 else Vector2(160, size.y - 160)
-	var knob := base
-	if _joy_index >= 0:
-		knob = _joy_origin + (_joy_pos - _joy_origin).limit_length(JOY_RADIUS)
+	# джойстик: круглая подложка в стиле слотов и золотая ручка
 	var active := _joy_index >= 0
-	_tex_centered(PixelUI.ring_texture(40), base, JOY_RADIUS * 2.0, Color(1, 1, 1, 0.75 if active else 0.45))
-	var kmod := Color(1, 1, 1, 0.9 if active else 0.55)
-	_tex_centered(PixelUI.circle_texture(PixelUI.WOOD, 18), knob, 72.0, kmod)
-	# прыжок: круглая зелёная кнопка со стрелкой
+	var base := _joy_origin if active else Vector2(160, size.y - 160)
+	var knob := base
+	if active:
+		knob = _joy_origin + (_joy_pos - _joy_origin).limit_length(JOY_RADIUS)
+	_tex_centered(PixelUI.circle_texture(PixelUI.SLATE, 40), base, JOY_RADIUS * 2.0, Color(1, 1, 1, 0.7 if active else 0.5))
+	_tex_centered(PixelUI.circle_texture(PixelUI.GOLD, 16), knob, 64.0, Color(1, 1, 1, 0.95 if active else 0.7))
+	# прыжок: рамка как у слотов со стрелкой, при нажатии золотая
 	var pressed := _jump_index >= 0
-	var jc := _jump_rect().get_center() + (Vector2(0, 4) if pressed else Vector2.ZERO)
-	var jmod := Color(1, 1, 1, 0.85 if pressed else 0.55)
-	_tex_centered(PixelUI.circle_texture(PixelUI.GREEN, 40), jc, JUMP_RADIUS * 2.0, jmod)
-	_tex_centered(PixelUI.icon_texture("up"), jc, 72.0, Color(1, 1, 1, 0.8))
-	# режим: кирка — копать, кирпич — ставить
+	var jr := _jump_rect().grow(-12)
+	if pressed:
+		jr.position.y += 4
+	draw_style_box(_frame(PixelUI.GOLD if pressed else PixelUI.SLATE, 0.85 if pressed else 0.6), jr)
+	_tex_centered(PixelUI.icon_texture("up"), jr.get_center(), 64.0, Color(1, 1, 1, 0.9 if pressed else 0.7))
+	# режим: только значок (кирка — копать, кирпич — ставить), выбранное в золотой рамке
 	var mr := _mode_rect()
 	var dig := mode == Mode.DIG
-	# кнопка режима в стиле слотов: выбранное подсвечено золотой рамкой
 	draw_style_box(PixelUI.frame_style(PixelUI.GOLD if dig else PixelUI.SLATE), mr)
-	var icon_size := mr.size.y - 36.0
-	_tex_centered(PixelUI.icon_texture("pick" if dig else "brick"), Vector2(mr.position.x + 18 + icon_size / 2, mr.get_center().y), icon_size)
-	_text(font, "Копать" if dig else "Строить", Vector2(mr.position.x + mr.size.x * 0.64, mr.get_center().y), PixelUI.FONT_PX * 2)
+	_tex_centered(PixelUI.icon_texture("pick" if dig else "brick"), mr.get_center(), mr.size.y - 36.0)
 	# блоки
 	for i in PLACEABLE.size():
 		var r := _block_rect(i)
@@ -198,9 +210,3 @@ func _draw() -> void:
 
 func _tex_centered(t: Texture2D, center: Vector2, side: float, mod := Color.WHITE) -> void:
 	draw_texture_rect(t, Rect2(center - Vector2(side, side) / 2.0, Vector2(side, side)), false, mod)
-
-
-func _text(font: Font, s: String, center: Vector2, fs: int) -> void:
-	var sz := font.get_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-	var p := (center + Vector2(-sz.x / 2, sz.y / 4)).round()
-	draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)

@@ -93,41 +93,40 @@ func _animate(delta: float) -> void:
 
 
 # --- кадры -------------------------------------------------------------------
-# Чиби-пропорции как в референсе: крупная лохматая голова, большие глаза.
-# Части тела рисуются по символьным картам (смотрит вправо) на поле 18×30,
-# одежда перекрашивает тело, затем контур в 1 px — итоговый кадр 20×32.
+# Пропорции как в референсе: голова около 40% роста, большие глаза, корпус и ноги длиннее.
+# Части тела рисуются по символьным картам (смотрит вправо) на поле 18×33,
+# одежда перекрашивает тело, у каждой части контур в 1 px — итоговый кадр 22×36.
 # Ноги и руки двигаются по позе, тело слегка опускается на широком шаге.
 
 const _HEAD := [
-	".....aaa.aaa......",
-	"....abbbabbbaa....",
-	"...abbbcbbbcbba...",
-	"..abbccbbbbccbba..",
-	"..abcddcbbccddcba.",
-	".abbccbbbbbbccbba.",
-	".abbbbbbbbbbbbbbba",
-	".abbbbbbbcbbbcbbba",
-	".abbbbbcbSbbcSbbb.",
-	".abbbbSkSSSSSSSbb.",
-	".abbbsSSEESSSEESb.",
-	".abbbsSSWiSSSWiSs.",
-	"..abbsSSSSSSSSSSs.",
-	"..abb.sSSSSSrSSs..",
-	"...a...ssSSSSss...",
+	".....aaa.aaa.....",
+	"....abbbabbbaa...",
+	"...abbbcbbbcbba..",
+	"..abcddcbbccddcba",
+	".abbccbbbbbbccbba",
+	".abbbbbbcbbbcbbba",
+	".abbbbbcbSbbcSbbb",
+	".abbbbSkSSSSSSSbb",
+	".abbbsSSEESSSEESb",
+	".abbbsSSWiSSSWiSs",
+	"..abbsSSSSSSSSSSs",
+	"..abb.sSSSSSrSSs.",
+	"...a...ssSSSSss..",
 ]
 const _TORSO := [
 	".......sSSs.......",
 	".....yyyTTTTt.....",
 	"....yyTTTTTTtt....",
+	"....ykTTTTTTtt....",
 	"....yTTTTTTTtt....",
-	"....yTTTTTTTtt....",
+	"....yTTTTTTttt....",
 	".....yTTTTTtt.....",
 	".....yTTTTTtt.....",
 	".....LLLGLLLL.....",
 	".....QPPPPPPp.....",
 ]
 const _COLORS := {
-	"a": Color("3a1f10"), "b": Color("6e3c1c"), "c": Color("9c5a2a"), "d": Color("c88440"),
+	"a": Color("24120a"), "b": Color("6e3c1c"), "c": Color("9c5a2a"), "d": Color("c88440"),
 	"S": Color("f4c49c"), "s": Color("d8946c"), "k": Color("ffe2c6"), "r": Color("b0584a"),
 	"E": Color("241830"), "W": Color("ffffff"), "i": Color("3a6ac0"),
 	"T": Color("3a78d0"), "y": Color("6aaef2"), "t": Color("24508c"),
@@ -175,8 +174,8 @@ func make_frame_pose(pose: Array) -> Image:
 	_leg(part, 5, pose[1], pose[3], true)
 	_arm(part, 3, -pose[1] / 2, bob, true)
 	_layer(img, part)
-	_map(part, _TORSO, 15 + bob)
-	_map(part, _HEAD, 0 + bob)
+	_map(part, _TORSO, 13 + bob)
+	_map(part, _HEAD, 0 + bob, 1)
 	_layer(img, part)
 	_leg(part, 9, pose[0], pose[2], false)
 	_layer(img, part)
@@ -211,7 +210,7 @@ func _color(ch: String) -> Color:
 
 
 ## Карта символов в кадр; строки ниже 20 (пояс, бёдра) — под штанами.
-func _map(img: Image, rows: Array, top: int) -> void:
+func _map(img: Image, rows: Array, top: int, left := 0) -> void:
 	for y in rows.size():
 		var row: String = rows[y]
 		for x in row.length():
@@ -220,16 +219,16 @@ func _map(img: Image, rows: Array, top: int) -> void:
 				continue
 			if not wear_pants and _NO_PANTS.has(ch):
 				ch = _NO_PANTS[ch]
-			_put(img, x, top + y, _color(ch))
+			_put(img, x + left, top + y, _color(ch))
 
 
-## Нога 3 px в трёх тонах: бедро (24–25), голень со сдвигом step (26–29),
+## Нога 3 px в трёх тонах: бедро (23–24), голень со сдвигом step (25–29),
 ## ботинок 4 px носком вперёд (30–32): светлый отворот, тёмная подошва.
 func _leg(img: Image, x: int, step: int, lift: int, is_back: bool) -> void:
 	var pal := ["Q", "P", "p"]
-	for y in range(24, 30):
-		var dx := 0 if y < 26 else (step / 2 if y < 27 else step)
-		var yy := y - (lift if y >= 26 else lift / 2)
+	for y in range(23, 30):
+		var dx := 0 if y < 25 else (step / 2 if y < 26 else step)
+		var yy := y - (lift if y >= 25 else lift / 2)
 		for k in 3:
 			var ch: String = pal[k]
 			if not wear_pants:
@@ -245,16 +244,16 @@ func _leg(img: Image, x: int, step: int, lift: int, is_back: bool) -> void:
 			_put(img, x + k - 1 + step, 30 + r - lift, c.darkened(0.22) if is_back else c)
 
 
-## Рука: рукав 3 px (16–18), предплечье 2 px со сдвигом swing (19–21), кисть (22).
+## Рука: рукав 3 px (14–16), предплечье 2 px со сдвигом swing (17–20), кисть (21).
 func _arm(img: Image, x: int, swing: int, bob: int, is_back: bool) -> void:
-	for y in range(16, 23):
-		var dx := 0 if y < 19 else swing
-		var w := 3 if y < 19 else 2
+	for y in range(14, 22):
+		var dx := 0 if y < 17 else swing
+		var w := 3 if y < 17 else 2
 		for k in w:
 			var ch: String = ["y", "T", "t"][k]
-			if y >= 19:
+			if y >= 17:
 				ch = "S" if k == 0 else "s"
-			if y == 22:
+			if y == 21:
 				ch = "k" if k == 0 else "S"
 			var c := _color(ch)
 			_put(img, x + k + dx, y + bob, c.darkened(0.25) if is_back else c)
