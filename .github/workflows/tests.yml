@@ -56,18 +56,29 @@ jobs:
           code=${PIPESTATUS[0]}
           set -e
 
-          ok=$(grep -c '^ok ' test.log || true)
+          # Итог раннера: "N passed, M failed"
+          ok=$(grep -oE '^[0-9]+ passed' test.log | tail -n 1 | grep -oE '[0-9]+' || echo 0)
           fail=$(grep -c '^FAIL' test.log || true)
-          # Раннер может засчитать как ok тест, упавший с ошибкой выполнения, поэтому ловим ошибки Godot по логу.
-          grep -nE '^FAIL|SCRIPT ERROR|Parse Error|ERROR:' test.log > errors.txt || true
+          # Раннер ловит ошибки выполнения внутри тестов сам, но CI проверяет и лог целиком:
+          # SCRIPT ERROR или Parse Error где угодно = провал. Исключение одно: самопроверка раннера
+          # (_probe в run_tests.gd нарочно выходит за границу массива).
+          awk '
+            /^FAIL/ { print NR": "$0; next }
+            /SCRIPT ERROR|Parse Error/ { pend=NR": "$0; next }
+            pend != "" { if ($0 !~ /_probe \(res:\/\/tests\/run_tests\.gd/) print pend; pend="" }
+            END { if (pend != "") print pend }
+          ' test.log > errors.txt
           errs=$(wc -l < errors.txt)
+          # Ошибки движка (ERROR:) бывают ожидаемыми: тесты нарочно подают битый JSON. Не провал, но видны в сводке.
+          grep -nE '^ERROR:' test.log > engine_errors.txt || true
+          eng=$(wc -l < engine_errors.txt)
 
           {
             echo "## Тесты Godot ${GODOT_VERSION}"
             echo ""
-            echo "| ok | FAIL | строк с ошибками | код выхода |"
-            echo "|---|---|---|---|"
-            echo "| $ok | $fail | $errs | $code |"
+            echo "| ok | FAIL | ошибки скриптов | ERROR: движка (не провал) | код выхода |"
+            echo "|---|---|---|---|---|"
+            echo "| $ok | $fail | $errs | $eng | $code |"
             echo ""
             tail -n 1 test.log | sed 's/^/Итог раннера: /'
             if [ "$errs" -gt 0 ]; then
@@ -77,10 +88,20 @@ jobs:
               head -n 30 errors.txt
               echo '```'
             fi
+            if [ "$eng" -gt 0 ]; then
+              echo ""
+              echo "<details><summary>ERROR: движка ($eng)</summary>"
+              echo ""
+              echo '```'
+              head -n 30 engine_errors.txt
+              echo '```'
+              echo "</details>"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
+          head -n 30 errors.txt | while IFS= read -r line; do echo "::error::$line"; done
 
           if [ "$code" -ne 0 ] || [ "$errs" -gt 0 ] || [ "$ok" -eq 0 ]; then
-            echo "::error::Тесты не прошли: код выхода $code, FAIL $fail, строк с ошибками $errs, ok $ok"
+            echo "::error::Тесты не прошли: код выхода $code, FAIL $fail, ошибок скриптов $errs, ok $ok"
             exit 1
           fi
 
