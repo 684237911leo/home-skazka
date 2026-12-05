@@ -9,7 +9,8 @@ var hp := PortalData.MAX_HP
 ## В центре площадки старта на поверхности.
 static func create(w: WorldData) -> Portal:
 	var p := Portal.new()
-	var x := PortalData.ORIGIN_X
+	var sp := WorldGenerator.spawn_range(w.width)
+	var x := (sp.x + sp.y) / 2 - PortalData.SIZE.x / 2
 	p.origin = Vector2i(x, WorldGenerator.surface_y(w, x) - 1)
 	return p
 

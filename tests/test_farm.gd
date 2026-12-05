@@ -298,7 +298,7 @@ func test_flora_deterministic() -> String:
 			bush += 1
 		if p.type == &"mushroom":
 			mush += 1
-		if c.x >= Plants.WILD_SKIP_X.x and c.x <= Plants.WILD_SKIP_X.y and c.y < 130:
+		if absi(c.x - w.width / 2) <= Plants.WILD_SKIP_HALF and c.y < 130:
 			return "растение на площадке портала"
 	if bush == 0 or mush == 0:
 		return "кустов %d грибов %d" % [bush, mush]

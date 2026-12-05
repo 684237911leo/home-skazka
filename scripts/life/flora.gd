@@ -9,8 +9,9 @@ const SALT := 0x5EED_F10A
 static func populate(w: WorldData, farm: Farm, world_seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world_seed ^ SALT
+	var mid := w.width / 2
 	for x in w.width:
-		if x >= Plants.WILD_SKIP_X.x and x <= Plants.WILD_SKIP_X.y:
+		if absi(x - mid) <= Plants.WILD_SKIP_HALF:
 			continue
 		var y := WorldGenerator.surface_y(w, x)
 		var c := Vector2i(x, y - 1)
