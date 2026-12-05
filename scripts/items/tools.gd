@@ -5,7 +5,7 @@ extends RefCounted
 ## Доля материала рецепта, которая уходит на починку с нуля до полной прочности.
 const REPAIR_SHARE := Balance.REPAIR_SHARE
 ## Эти входы рецепта при починке не нужны.
-const REPAIR_SKIP := [&"stick"]
+const REPAIR_SKIP := Balance.REPAIR_SKIP
 
 
 static func _tool_ok(block: int, stack: Variant) -> bool:

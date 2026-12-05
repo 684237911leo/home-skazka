@@ -14,3 +14,5 @@ const REPAIR_SHARE := 0.5
 
 ## Факел освещает клетки в этом радиусе (растениям хватает).
 const TORCH_LIGHT_RADIUS := 4
+## Входы рецепта, которые при починке не нужны.
+const REPAIR_SKIP := [&"stick"]
