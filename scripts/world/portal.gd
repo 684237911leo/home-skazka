@@ -44,7 +44,7 @@ func repair(bp: Inventory, objects: WorldObjects = null) -> bool:
 		return false
 	var srcs: Array[Inventory] = [bp]
 	if objects != null:
-		srcs.append_array(objects.chests_near(origin, PortalData.CHEST_RADIUS))
+		srcs.append_array(objects.chests_near_area(rect(), PortalData.CHEST_RADIUS))
 	if not Crafting.has_all(PortalData.REPAIR_COST, srcs):
 		return false
 	Crafting.take_all(PortalData.REPAIR_COST, srcs)

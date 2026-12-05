@@ -15,7 +15,7 @@ func tick(dt: float) -> void:
 
 
 static func weapon_of(bp: Inventory, slot: int) -> Dictionary:
-	var s = bp.slots[slot] if slot >= 0 else null
+	var s = bp.get_slot(slot)
 	if s != null and CombatData.WEAPONS.has(s.id):
 		return CombatData.WEAPONS[s.id]
 	return CombatData.FIST
