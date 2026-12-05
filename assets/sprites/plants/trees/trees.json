@@ -10,6 +10,7 @@
    "branch_left": "oak_branch_left.png",
    "branch_right": "oak_branch_right.png",
    "top": "oak_top.png",
+   "order": "base, trunk_1, (trunk_2 | branch_left | branch_right)×N, top",
    "crowns": [
     {
      "file": "oak_crown_1.png",
@@ -63,6 +64,7 @@
     "apple_trunk_1.png"
    ],
    "top": "apple_top.png",
+   "order": "base, trunk_1, top",
    "crowns": [
     {
      "file": "apple_crown_1_plain.png",
@@ -138,19 +140,20 @@
     "pine_trunk_1.png"
    ],
    "top": "pine_top.png",
+   "order": "base, trunk_1×N, top",
    "crowns": [
     {
      "file": "pine_crown_1.png",
      "anchor": [
       25,
-      46
+      45
      ]
     },
     {
      "file": "pine_crown_2.png",
      "anchor": [
       29,
-      55
+      54
      ]
     }
    ],
@@ -159,14 +162,14 @@
      "file": "pine_full_1.png",
      "root": [
       17,
-      110
+      109
      ]
     },
     {
      "file": "pine_full_2.png",
      "root": [
       21,
-      119
+      118
      ]
     }
    ]

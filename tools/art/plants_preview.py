@@ -18,8 +18,20 @@ SP = "assets/sprites/plants"
 T = 16
 
 
-def sprite(name):
-    return Image.open(f"{SP}/{name}.png")
+BLOCKS = ["assets/sprites/blocks", "/mnt/project-files/previews/art-blocks/atlas"]
+
+
+def sprite(name, root=None):
+    return Image.open(f"{root or SP}/{name}.png")
+
+
+def atlas_tile(name, col, row=0):
+    """Тайл из атласа художника Блоков (47-blob), если он есть; иначе None."""
+    for d in BLOCKS:
+        f = f"{d}/{name}.png"
+        if os.path.exists(f):
+            return Image.open(f).convert("RGBA").crop((col * T, row * T, col * T + T, row * T + T))
+    return None
 
 
 def ground_block(kind, seed):
@@ -47,7 +59,7 @@ def ground_block(kind, seed):
     return cv.image()
 
 
-def scene():
+def scene(root=None):
     W, H = 20 * T, 12 * T
     im = Image.new("RGBA", (W, H))
     d = ImageDraw.Draw(im)
@@ -62,16 +74,22 @@ def scene():
             kind = "grass" if by == 9 else "dirt"
             if by == 9 and bx in farm:
                 kind = "farm"
-            im.alpha_composite(ground_block(kind, bx * 3 + by), (bx * T, by * T))
+            # дёрн сверху: маска E+SE+S+SW+W = 124 → столбец 31; земля внутри — 255 → 46
+            real = None
+            if kind == "grass":
+                real = atlas_tile("grass", 31, (bx * 7) % 4)
+            elif kind == "dirt":
+                real = atlas_tile("dirt", 46, (bx * 3 + by) % 4)
+            im.alpha_composite(real or ground_block(kind, bx * 3 + by), (bx * T, by * T))
 
     def put(name, x, foot_y=gy):
-        s = sprite(name)
+        s = sprite(name, root)
         im.alpha_composite(s, (x, foot_y - s.height))
         return s
 
     def put_tree(name, cell_x):
         # full-дерево: клетка ствола по центру картинки
-        s = sprite(name)
+        s = sprite(name, root)
         cx = s.width // 2 - T // 2
         im.alpha_composite(s, (cell_x * T - cx, gy - s.height))
 
@@ -144,6 +162,26 @@ def main():
         c.alpha_composite(big, (crop.width + 20, 10))
         c.save(f"{out}/compare.png")
     sheets(out)
+    # было / стало / референс: старые спрайты (если переданы третьим аргументом)
+    old = sys.argv[3] if len(sys.argv) > 3 else None
+    if old and os.path.exists(old) and os.path.exists(ref):
+        was = scene(old)
+        was = was.resize((was.width * 3, was.height * 3), Image.NEAREST)
+        r = Image.open(ref).convert("RGBA").crop((0, 90, 1010, 465))
+        W = max(big.width, r.width) * 2 + 30
+        H = big.height + r.height + 30
+        c = Image.new("RGBA", (W, H), rgba("#22202e"))
+        c.alpha_composite(was, (10, 10))
+        c.alpha_composite(big, (big.width + 20, 10))
+        c.alpha_composite(r, (10, big.height + 20))
+        tree = Image.open(ref).convert("RGBA").crop((900, 525, 1450, 710))
+        c.alpha_composite(tree, (r.width + 20, big.height + 20))
+        d = ImageDraw.Draw(c)
+        for (x, y), t in (((20, 14), "BYLO / WAS"), ((big.width + 30, 14), "STALO / NOW"),
+                          ((20, big.height + 24), "REFERENCE")):
+            d.rectangle([x - 4, y - 2, x + 8 * len(t), y + 12], fill=(0, 0, 0, 160))
+            d.text((x, y), t, fill=(255, 255, 255, 255))
+        c.save(f"{out}/was-now-ref.png")
 
 
 if __name__ == "__main__":

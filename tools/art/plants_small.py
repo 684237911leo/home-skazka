@@ -11,7 +11,7 @@ import os
 import random
 
 from plants_lib import Canvas, crown
-from plants_trees import trunk_base, ROOTS_BIG, ROOTS_SMALL
+from plants_trees import trunk_base, ROOTS_BIG, ROOTS_SMALL, EDGES, dark_bottom
 
 OUT = "assets/sprites/plants"
 T = 16
@@ -62,6 +62,24 @@ def leaf(cv, x, y, side, ramp="PLANT_GRASS", size=2):
     if size >= 3:
         cv.set(x + 3 * side, y - 2, ramp, 5 if side < 0 else 4)
         cv.set(x + 4 * side, y - 2, ramp, 4)
+
+
+def grounded(cv, spread=2):
+    """Поставить спрайт ровно на дёрн: самая нижняя непрозрачная строка = низ
+    картинки (не висит и не тонет), и добавить у основания полупрозрачную тень
+    1 px по обе стороны (spread px)."""
+    if not cv.px:
+        return cv
+    low = max(y for _x, y in cv.px)
+    dy = cv.h - 1 - low
+    if dy:
+        cv.px = {(x, y + dy): v for (x, y), v in cv.px.items()}
+    y = cv.h - 1
+    xs = [x for (x, yy) in cv.px if yy == y]
+    for x in range(min(xs) - spread, max(xs) + spread + 1):
+        if 0 <= x < cv.w and (x, y) not in cv.px:
+            cv.set(x, y, "SHADOW", 0)
+    return cv
 
 
 # ---------------------------------------------------------------- трава
@@ -175,8 +193,9 @@ def mushroom(kind, big=True, cluster=False):
 
 def bush(w, caps, seed, ramp="FOLIAGE_BUSH", puff=2.3):
     cv = Canvas(w, T)
-    crown(cv, caps, ramp, seed, puff=puff, spacing=1.08, speckle=0.35, dark=0.02)
+    crown(cv, caps, ramp, seed, puff=puff, spacing=1.08, speckle=0.35, dark=0.04)
     cv.clean_orphans()
+    dark_bottom(cv, band=2)
     cv.outline()
     return cv
 
@@ -193,10 +212,12 @@ def berries(cv, spots, ramp="FRUIT_RED"):
 
 # ---------------------------------------------------------------- пни, саженцы
 
-def stump(w, seed, ramp, roots, cut_y=4):
-    cv = trunk_base(w, seed, ramp, roots)
-    left = T + (T - w) // 2
-    right = left + w - 1
+def stump(kind, seed, roots, cut_y=4):
+    ramp = "BARK_PINE" if kind == "pine" else "BARK"
+    cv = trunk_base(kind, seed, roots)
+    (left, right), _ = EDGES[kind]["base"]
+    left += T
+    right += T
     for (x, y) in list(cv.px):
         if y < cut_y and left <= x <= right:
             cv.erase(x, y)
@@ -281,27 +302,27 @@ def main():
                        ("white", "FLOWER_WHITE")):
         hh = {"red": 8, "yellow": 7, "purple": 9, "white": 6}[name]
         for f, sway in enumerate((0, 1, -1)):
-            save(flower(ramp, hh, sway), f"small/flower_{name}" + ("" if f == 0 else f"_sway{f}"))
-    save(mushroom("red"), "small/mushroom_red")
-    save(mushroom("brown"), "small/mushroom_brown")
-    save(mushroom("red", cluster=True), "small/mushroom_red_group")
-    save(mushroom("brown", cluster=True), "small/mushroom_brown_group")
+            save(grounded(flower(ramp, hh, sway)), f"small/flower_{name}" + ("" if f == 0 else f"_sway{f}"))
+    save(grounded(mushroom("red")), "small/mushroom_red")
+    save(grounded(mushroom("brown")), "small/mushroom_brown")
+    save(grounded(mushroom("red", cluster=True)), "small/mushroom_red_group")
+    save(grounded(mushroom("brown", cluster=True)), "small/mushroom_brown_group")
 
-    save(bush(16, [(6, 11, 4.5, 4, 0.4), (10.5, 11, 4, 4, 0.6), (8, 8, 5, 4.5, 1.0)], 3), "small/bush_small")
-    save(bush(32, [(8, 10, 6, 5, 0.3), (23.5, 10, 6, 5, 0.35), (15, 8, 7, 6, 0.6), (10, 11, 6, 4.5, 1.0),
-                   (21, 11, 6, 4.5, 0.9)], 5), "small/bush_wide")
+    save(grounded(bush(16, [(5, 11, 4.2, 3.6, 0.4), (10.8, 11, 4.2, 3.6, 0.5), (8, 8, 5, 4.2, 1.0)], 3)), "small/bush_small")
+    save(grounded(bush(32, [(8, 10, 6, 5, 0.3), (23.5, 10, 6, 5, 0.35), (15, 8, 7, 6, 0.6), (10, 11, 6, 4.5, 1.0),
+                   (21, 11, 6, 4.5, 0.9)], 5), 3), "small/bush_wide")
     empty = bush(16, [(5, 11, 5, 4.5, 0.4), (11, 11, 4.5, 4.5, 0.6), (8, 8, 5.5, 5, 1.0)], 17)
-    save(empty, "small/berry_bush_empty")
+    save(grounded(empty), "small/berry_bush_empty")
     full = bush(16, [(5, 11, 5, 4.5, 0.4), (11, 11, 4.5, 4.5, 0.6), (8, 8, 5.5, 5, 1.0)], 17)
     berries(full, [(4, 6), (9, 4), (11, 8), (6, 10), (2, 9), (9, 11)])
-    save(full, "small/berry_bush_full")
+    save(grounded(full), "small/berry_bush_full")
 
-    save(stump(12, 3, "BARK", ROOTS_SMALL), "trees/oak_stump", anchor_cell_x=16)
-    save(stump(10, 13, "BARK", ROOTS_SMALL), "trees/apple_stump", anchor_cell_x=16)
-    save(stump(8, 21, "BARK_PINE", ROOTS_SMALL), "trees/pine_stump", anchor_cell_x=16)
+    save(stump("oak", 3, ROOTS_BIG), "trees/oak_stump", anchor_cell_x=16)
+    save(stump("apple", 13, ROOTS_SMALL), "trees/apple_stump", anchor_cell_x=16)
+    save(stump("pine", 21, ROOTS_SMALL), "trees/pine_stump", anchor_cell_x=16)
     for kind in ("oak", "pine", "apple"):
         for st in (1, 2):
-            save(sapling(kind, st), f"trees/{kind}_sapling_{st}")
+            save(grounded(sapling(kind, st), 1), f"trees/{kind}_sapling_{st}")
 
     with open(f"{OUT}/small.json", "w") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)

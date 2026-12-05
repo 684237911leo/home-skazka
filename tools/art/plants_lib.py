@@ -16,6 +16,7 @@ LIGHT = (-0.55, -0.72, 0.42)
 _ll = math.sqrt(sum(c * c for c in LIGHT))
 LIGHT = tuple(c / _ll for c in LIGHT)
 DIRS4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+SHADOW_ALPHA = 110
 
 
 def rgba(h, a=255):
@@ -103,7 +104,7 @@ class Canvas:
         im = Image.new("RGBA", (self.w, self.h), (0, 0, 0, 0))
         p = im.load()
         for (x, y), (r, t) in self.px.items():
-            p[x, y] = rgba(P.RAMPS[r][t])
+            p[x, y] = rgba(P.RAMPS[r][t], SHADOW_ALPHA if r == "SHADOW" else 255)
         return im
 
     def flip(self):
@@ -231,8 +232,8 @@ def _speckle(cv, owner, ramp, rng, density, step=3):
             t = cur[1]
             if t >= 3 and rng.random() < density:
                 nt = t + 1
-            elif t == 2 and rng.random() < density * 0.5:
-                nt = 1
+            elif t == 2 and rng.random() < density * 0.6:
+                nt = 3          # листья в тени ловят отсвет — фактура как у референса
             else:
                 continue
             if nt > 5:
