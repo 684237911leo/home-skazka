@@ -42,8 +42,8 @@ const EDGE_DOWN := 4
 const EDGE_LEFT := 8
 
 ## Палитры от тёмного к светлому.
-const GRASS := [Color("1e4418"), Color("33702a"), Color("4c8c2c"), Color("72aa34"), Color("c2d24a")]
-const DIRT := [Color("24150e"), Color("3e2618"), Color("5a3a24"), Color("765030"), Color("9a7048")]
+const GRASS := [Color("1a4a1a"), Color("2a7a26"), Color("3f9a2c"), Color("6cc03a"), Color("bce052")]
+const DIRT := [Color("2a170c"), Color("4a2a14"), Color("6e4420"), Color("8e5c2e"), Color("b47c46")]
 const STONE := [Color("2c2c3c"), Color("4a4d62"), Color("676c86"), Color("868ca6"), Color("aeb4ca")]
 const BEDROCK := [Color("0f0b16"), Color("1d1629"), Color("2d2440"), Color("3f3458"), Color("54486e")]
 const BARK := [Color("26140c"), Color("432414"), Color("643a1e"), Color("845026"), Color("a46a34")]
@@ -108,8 +108,8 @@ static func make_back_terrain_atlas() -> Image:
 			_flatten(t, Color("1c1018"), 0.7)
 		else:
 			t = _fine(_rng(42 + b), STONE)
-			var tints := {Back.STONE: Color("10122a"), Back.STONE_DEEP: Color("110e2a"), Back.STONE_ABYSS: Color("150a2c")}
-			_flatten(t, tints[b], 0.78)
+			var tints := {Back.STONE: Color("0c0e22"), Back.STONE_DEEP: Color("0e0b24"), Back.STONE_ABYSS: Color("120826")}
+			_flatten(t, tints[b], 0.85)
 		img.blit_rect(t, Rect2i(0, 0, n, n), Vector2i(n * b, 0))
 	return img
 
@@ -292,7 +292,7 @@ static func make_ore_image(id: int, variant: int) -> Image:
 	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
 	var rng := _rng(7000 + id * 10 + variant)
 	var pal: Array = [Color("0b0a10"), Color("1e1d28"), Color("3a3a4e"), Color("9aa0c0")] if id == Blocks.Id.COAL \
-		else [Color("4a1e10"), Color("b8652e"), Color("eaa262"), Color("fff0d0")]
+		else [Color("4a1e10"), Color("c8642a"), Color("ff9c44"), Color("fff4c8")]
 	_ore(img, rng, pal)
 	return img
 
@@ -757,6 +757,12 @@ static func make_prop_atlas() -> Image:
 ## Украшение из нарисованного листа assets/sprites/props.png (tools/art/props.py).
 static func make_prop_image(kind: int) -> Image:
 	return _sheet_cell("res://assets/sprites/props.png", kind, PROP_SIZE)
+
+
+## Блок «доски» 16×16 (вариант 0..2), нарисован вручную в tools/art/planks.py.
+## Пока не в наборе Blocks.Id: блок добавляет этап 1.2 (стройка).
+static func make_planks_image(variant := 0) -> Image:
+	return _sheet_cell("res://assets/sprites/planks.png", clampi(variant, 0, 2), SIZE)
 
 
 ## Кадр index квадратного размера size из листа PNG.

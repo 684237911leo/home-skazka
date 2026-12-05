@@ -5,9 +5,9 @@ extends Node2D
 ## Слои — картинки, нарисованные кодом попиксельно; двигаются медленнее мира (параллакс).
 
 const REPEAT := 1024
-const SKY_TOP := Color("1f4fb8")
-const SKY_MID := Color("3d7fdc")
-const SKY_HORIZON := Color("9fd6f4")
+const SKY_TOP := Color("1a4cd0")
+const SKY_MID := Color("3a88ee")
+const SKY_HORIZON := Color("a8e0fa")
 
 
 ## Верхний край экрана в мире, при котором слои стоят на своих местах.
@@ -44,6 +44,7 @@ func setup(horizon_y: float, seed: int, ref_top := 0.0) -> void:
 	rng.seed = hash([seed, 77])
 	# Над землёй у старта видно ~190 px мира: горы в середине неба, лес у горизонта.
 	_add_layer(_image_sprite(make_clouds(rng), horizon_y - 200), Vector2(0.05, 0.5), Vector2(-5, 0), Color(0, 0, 0, 0))
+	_add_layer(_image_sprite(make_far_mountains(seed), horizon_y - 190), Vector2(0.06, 0.76), Vector2.ZERO, Color(0, 0, 0, 0))
 	_add_layer(_image_sprite(make_mountains(seed), horizon_y - 160), Vector2(0.1, 0.8), Vector2.ZERO, MOUNT_HAZE)
 	_add_layer(_image_sprite(make_mist(Color("c4e2f6"), 50), horizon_y - 85), Vector2(0.15, 0.84), Vector2.ZERO, Color(0, 0, 0, 0))
 	_add_layer(_image_sprite(make_pines(seed), horizon_y - 120), Vector2(0.2, 0.88), Vector2.ZERO, PINE[0])
@@ -116,8 +117,8 @@ const SNOW_SHADE := Color("b2c6ee")
 const MOUNT_HAZE := Color("8fb8e6")
 const PINE := [Color("4a7c98"), Color("5588a2"), Color("6c9eb4"), Color("43718e")]
 ## Палитры лесов: [заливка снизу, контур, тень, основной, свет, блик].
-const MID_FOREST := [Color("4d7f8c"), Color("3d6878"), Color("4a7c88"), Color("588e94"), Color("6ea4a4"), Color("88b8b4")]
-const NEAR_FOREST := [Color("335f58"), Color("234a44"), Color("336a56"), Color("3f7c5c"), Color("559462"), Color("74ac70")]
+const MID_FOREST := [Color("4a8a96"), Color("356a7c"), Color("448090"), Color("549a9e"), Color("6cb2ac"), Color("90cabc")]
+const NEAR_FOREST := [Color("2c6a4a"), Color("1a4a34"), Color("2a7048"), Color("3a8c50"), Color("58aa58"), Color("84c868")]
 
 
 ## Полоса дымки: прозрачная сверху и снизу, плотнее посередине.
@@ -180,6 +181,22 @@ static func make_mountains(seed: int) -> Image:
 					c = c.darkened(0.12)
 			var haze := clampf((y - 120.0) / 100.0, 0.0, 1.0)
 			img.set_pixel(px, y, c.lerp(MOUNT_HAZE, haze * 0.85))
+	return img
+
+
+## Дальний хребет: те же горы с другим рисунком, растворённые в воздухе (воздушная перспектива).
+static func make_far_mountains(seed: int) -> Image:
+	var img := make_mountains(seed + 7)
+	var air := Color("9ec6f2")
+	for y in img.get_height():
+		var fade := clampf((y - 60.0) / 90.0, 0.0, 1.0)
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a == 0.0:
+				continue
+			c = c.lerp(air, 0.5)
+			c.a = 1.0 - fade
+			img.set_pixel(x, y, c)
 	return img
 
 

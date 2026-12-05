@@ -253,7 +253,7 @@ func _add_portrait(hud: CanvasLayer, seed: int) -> void:
 	frame.add_theme_stylebox_override("panel", sb)
 	row.add_child(frame)
 	var face := TextureRect.new()
-	var head := Player.frame_image(0).get_region(Rect2i(12, 0, 20, 18))
+	var head := Player.frame_image(0).get_region(Rect2i(12, 7, 20, 17))
 	head.resize(head.get_width() * 4, head.get_height() * 4, Image.INTERPOLATE_NEAREST)
 	face.texture = ImageTexture.create_from_image(head)
 	frame.add_child(face)
@@ -309,7 +309,7 @@ func _add_lighting() -> void:
 	tex.width = 256
 	tex.height = 256
 	_lamp.texture = tex
-	_lamp.texture_scale = 1.0
+	_lamp.texture_scale = 1.4
 	# тёплый, но почти белый: герой не перекрашивается
 	_lamp.color = Color(1.0, 0.9, 0.76)
 	player.add_child(_lamp)
@@ -320,7 +320,7 @@ func _update_lighting() -> void:
 	var c := camera.get_screen_center_position() if camera.is_inside_tree() else player.position
 	var depth := c.y / TILE - view.surface_row(int(c.x / TILE))
 	var dark := clampf((depth - 3.0) / 30.0, 0.0, 1.0)
-	_shade.color = Color.WHITE.lerp(Color(0.035, 0.03, 0.06), dark)
+	_shade.color = Color.WHITE.lerp(Color(0.09, 0.08, 0.13), dark)
 	_lamp.energy = dark * 1.0
 	_lamp.visible = dark > 0.01
 

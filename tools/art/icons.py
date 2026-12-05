@@ -5,7 +5,7 @@
 Порядок: pick, build, up, dirt, stone, wood
 """
 from PIL import Image
-from pix import draw, outline, sheet, preview
+from pix import rgba, draw, outline, sheet, preview
 
 PAL = {
     "O": "#1b1420",
@@ -14,7 +14,7 @@ PAL = {
     # дерево рукояти и брёвен
     "w": "#d29a5a", "W": "#a86e38", "v": "#7a4a22", "V": "#4e2c12", "r": "#e8bf86",
     # кирпич
-    "b": "#e0805a", "B": "#b85a3a", "n": "#7e3622", "m": "#d8c8b0",
+    "b": "#c86a52", "B": "#9a4636", "n": "#5e2a22", "m": "#d8c8b0",
     # стрелка
     "a": "#ffffff", "A": "#d8e4f4", "s": "#8ea4c4",
     # земля и трава
@@ -114,23 +114,36 @@ STONE = [
 ]
 WOOD = [
     "................",
-    "...OOOOOOOOOO...",
-    "..OrrrrrrrrrrO..",
-    ".OrWWWWWWWWWWrO.",
-    ".OrWvvvvvvvvWrO.",
-    ".OrWvWWWWWWvWrO.",
-    ".OrWvvvvvvvvWrO.",
-    ".OOrWWWWWWWWrOO.",
-    ".OwOrrrrrrrrOvO.",
-    ".OwWOOOOOOOOWvO.",
-    ".OwWWvWWWWvWWvO.",
-    ".OwWWvWWWWvWWVO.",
-    ".OwWWWWvWWWWWVO.",
-    ".OvvWWWvWWWvVVO.",
-    "..OOOOOOOOOOOO..",
+    "................",
+    "................",
+    ".....OOOOOOOOO..",
+    "...OOrOWWvWWWWO.",
+    "..OrwwrOWvWWWWWO",
+    ".OrwvvwrOWWWvWWO",
+    ".OrwvrvwOWvWWWWO",
+    ".OrwvrvwOWvWWWVO",
+    ".OrwvvwrOWWWWvVO",
+    "..OrwwrOvWWvWVVO",
+    "...OOrOVVVVVVVO.",
+    ".....OOOOOOOOO..",
+    "................",
+    "................",
     "................",
 ]
-ORDER = ["pick", "build", "up", "dirt", "stone", "wood"]
+ORDER = ["pick", "build", "up", "dirt", "stone", "wood", "planks"]
+
+
+def planks_icon():
+    """Значок досок: кусок тайла planks.png 12×12 в тёмной кайме, как у земли и камня."""
+    tile = Image.open("assets/sprites/planks.png").convert("RGBA").crop((0, 0, 12, 12))
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    im.paste(tile, (2, 2))
+    px = im.load()
+    o = rgba(PAL["O"])
+    for i in range(1, 15):
+        for x, y in ((i, 1), (i, 14), (1, i), (14, i)):
+            px[x, y] = o
+    return im
 
 
 def main():
@@ -139,6 +152,7 @@ def main():
         im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
         draw(im, rows, PAL)
         imgs.append(im)
+    imgs.append(planks_icon())
     s = sheet(imgs, (16, 16))
     s.save("assets/sprites/icons.png")
     preview(s, "/tmp/icons.png", 10, "#2a2640")

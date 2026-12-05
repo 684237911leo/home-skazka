@@ -9,7 +9,7 @@ const OUTLINE := Color("1a1220")
 ## Рамки: [заливка, светлая фаска, тёмная фаска, обводка-кайма]
 const WOOD := [Color("6e4222"), Color("b07a44"), Color("3e2210"), Color("8a5a30")]
 const SLATE := [Color("23203a"), Color("4c4870"), Color("120f22"), Color("33304e")]
-const GOLD := [Color("23203a"), Color("ffe08a"), Color("b07a20"), Color("f2c24a")]
+const GOLD := [Color("40385e"), Color("ffe08a"), Color("b07a20"), Color("f2c24a")]
 const GREEN := [Color("2f7a3a"), Color("7ed06a"), Color("1a4a24"), Color("4aa04e")]
 const RED := [Color("8a2a2a"), Color("e07060"), Color("4a1414"), Color("b04040")]
 
@@ -106,7 +106,7 @@ static func ring_texture(d: int) -> ImageTexture:
 
 
 ## Порядок значков в assets/sprites/icons.png (tools/art/icons.py).
-const ICON_ORDER := ["pick", "build", "up", "dirt", "stone", "wood"]
+const ICON_ORDER := ["pick", "build", "up", "dirt", "stone", "wood", "planks"]
 
 
 static func icon_texture(name: String) -> Texture2D:

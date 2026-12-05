@@ -27,10 +27,16 @@ func _initialize() -> void:
 		m.view.flush_trees()
 		await create_timer(1.0).timeout
 		root.get_texture().get_image().save_png("/tmp/s_tree.png")
-	for x in range(700, 900):
-		var y := 170
-		if w.get_block(Vector2i(x, y)) == 0 and w.get_block(Vector2i(x, y - 1)) == 0 and w.get_block(Vector2i(x, y + 1)) != 0:
-			m.player.position = Vector2(x * 16 + 8, y * 16 - 6)
+	var found := false
+	for y in range(160, 200):
+		for x in range(700, 900):
+			if w.get_block(Vector2i(x, y)) == 0 and w.get_block(Vector2i(x, y - 1)) == 0 and w.get_block(Vector2i(x, y - 2)) == 0 \
+					and w.get_block(Vector2i(x, y + 1)) != 0 and w.get_block(Vector2i(x, y - 3)) != 0 \
+					and w.get_block(Vector2i(x - 1, y + 1)) != 0 and w.get_block(Vector2i(x + 1, y + 1)) != 0:
+				m.player.position = Vector2(x * 16 + 8, y * 16 - 6)
+				found = true
+				break
+		if found:
 			break
 	await create_timer(1.0).timeout
 	root.get_texture().get_image().save_png("/tmp/s_cave.png")

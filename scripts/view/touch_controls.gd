@@ -15,7 +15,7 @@ enum Mode { DIG, PLACE }
 const JOY_RADIUS := 80.0
 const JOY_DEAD := 0.15
 const JUMP_RADIUS := 80.0
-const BTN := 96.0
+const BTN := 104.0
 const GAP := 12.0
 const PLACEABLE := [Blocks.Id.DIRT, Blocks.Id.STONE, Blocks.Id.WOOD]
 
@@ -186,27 +186,27 @@ func _draw() -> void:
 	var knob := base
 	if active:
 		knob = _joy_origin + (_joy_pos - _joy_origin).limit_length(JOY_RADIUS)
-	_tex_centered(PixelUI.circle_texture(PixelUI.SLATE, 40), base, JOY_RADIUS * 2.0, Color(1, 1, 1, 0.7 if active else 0.5))
+	_tex_centered(PixelUI.circle_texture(PixelUI.SLATE, 40), base, JOY_RADIUS * 2.0, Color(1, 1, 1, 0.85 if active else 0.7))
 	_tex_centered(PixelUI.circle_texture(PixelUI.GOLD, 16), knob, 64.0, Color(1, 1, 1, 0.95 if active else 0.7))
 	# прыжок: рамка как у слотов со стрелкой, при нажатии золотая
 	var pressed := _jump_index >= 0
 	var jr := _jump_rect().grow(-12)
 	if pressed:
 		jr.position.y += 4
-	draw_style_box(_frame(PixelUI.GOLD if pressed else PixelUI.SLATE, 0.85 if pressed else 0.6), jr)
+	draw_style_box(_frame(PixelUI.GOLD if pressed else PixelUI.SLATE, 0.9 if pressed else 0.75), jr)
 	_tex_centered(PixelUI.icon_texture("up"), jr.get_center(), 64.0, Color(1, 1, 1, 0.9 if pressed else 0.7))
 	# режим: только значок (кирка — копать, кирпич — ставить), выбранное в золотой рамке
 	var mr := _mode_rect()
 	var dig := mode == Mode.DIG
 	draw_style_box(PixelUI.frame_style(PixelUI.GOLD if dig else PixelUI.SLATE), mr)
-	_tex_centered(PixelUI.icon_texture("pick" if dig else "build"), mr.get_center(), mr.size.y - 32.0)
+	_tex_centered(PixelUI.icon_texture("pick" if dig else "build"), mr.get_center(), 64.0)
 	# блоки
 	for i in PLACEABLE.size():
 		var r := _block_rect(i)
 		var sel: bool = mode == Mode.PLACE and selected_block == PLACEABLE[i]
 		draw_style_box(PixelUI.frame_style(PixelUI.GOLD if sel else PixelUI.SLATE), r)
 		var icon: String = {Blocks.Id.DIRT: "dirt", Blocks.Id.STONE: "stone", Blocks.Id.WOOD: "wood"}[PLACEABLE[i]]
-		draw_texture_rect(PixelUI.icon_texture(icon), r.grow(-16), false)
+		_tex_centered(PixelUI.icon_texture(icon), r.get_center(), 64.0)
 
 
 func _tex_centered(t: Texture2D, center: Vector2, side: float, mod := Color.WHITE) -> void:

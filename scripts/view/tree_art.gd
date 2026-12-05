@@ -11,7 +11,7 @@ const LEAF := PixelArt.LEAF
 const TREE_LEAF := [Color("0e2a1a"), Color("18482a"), Color("236b2c"), Color("379230"), Color("5cb438"), Color("8ed24a"), Color("b8e866")]
 const BARK := PixelArt.BARK
 ## Пиксель кроны рисуется, только если рядом есть клетка листвы.
-const LEAF_REACH := 13.0
+const LEAF_REACH := 18.0
 
 
 ## Найти дерево по клетке ствола у земли. {} — если это не основание ствола.
@@ -129,7 +129,7 @@ static func render(info: Dictionary, seed: int) -> Dictionary:
 	for l in leaves:
 		pts.append(to_local.call(l))
 	if not pts.is_empty():
-		var centers := _pick_centers(pts, clampi(pts.size() / 5, 3, 7))
+		var centers := _pick_centers(pts, clampi(pts.size() / 6, 4, 6))
 		var radius: Array[float] = []
 		var assigned := {}
 		for p in pts:
@@ -139,10 +139,10 @@ static func render(info: Dictionary, seed: int) -> Dictionary:
 					best = i
 			assigned[best] = maxf(assigned.get(best, 0.0), p.distance_to(centers[best]))
 		for i in centers.size():
-			radius.append(clampf(assigned.get(i, 0.0) + 10.0, 12.0, 26.0))
+			radius.append(clampf(assigned.get(i, 0.0) + 11.0, 13.0, 26.0))
 		for tip in tips:
 			centers.append(tip)
-			radius.append(rng.randf_range(6.0, 8.0))
+			radius.append(rng.randf_range(7.5, 9.5))
 		var order := range(centers.size())
 		order.sort_custom(func(a, b): return centers[a].y > centers[b].y)  # нижние первыми
 		var crown_cy := 0.0
@@ -161,12 +161,15 @@ static func render(info: Dictionary, seed: int) -> Dictionary:
 			for y in range(maxi(int(q.y) - reach, 0), mini(int(q.y) + reach, H)):
 				for x in range(maxi(int(q.x) - reach, 0), mini(int(q.x) + reach, W)):
 					near[y * W + x] = 1
-		var crown := PackedByteArray()
-		crown.resize(W * H)
+		# шапки: верхние сзади, нижние спереди — светлый верх нижней шапки
+		# ложится на тёмный низ верхней
+		order.sort_custom(func(a, b): return centers[a].y < centers[b].y)
+		var bottom := 0.0
+		for i in centers.size():
+			bottom = maxf(bottom, centers[i].y + radius[i])
 		for i in order:
-			_cluster_mask(crown, W, H, centers[i], radius[i], near, rng, i + 1)
-		_clumps(img, kind, W, H, crown, centers, radius, rng)
-		_holes(img, kind, W, H, centers, radius, rng)
+			_cap(img, kind, W, H, centers[i], radius[i], near, bottom, rng)
+
 	_outline(img, kind, W, H)
 	return {"image": img, "origin": origin}
 
@@ -195,7 +198,7 @@ static func _pick_centers(pts: Array[Vector2], k: int) -> Array[Vector2]:
 		out.append(far)
 	# стянуть крайние центры чуть внутрь, чтобы кластеры перекрывались
 	for i in out.size():
-		out[i] = out[i].lerp(mean, 0.18)
+		out[i] = out[i].lerp(mean, 0.3)
 	return out
 
 
@@ -227,6 +230,74 @@ static func _stamps() -> Array:
 			rows.append(row)
 		_stamp_cache.append(rows)
 	return _stamp_cache
+
+
+## Округлая шапка листвы в 4 тона: блик и свет сверху слева, основа, тень снизу,
+## тёмная кромка-контур по краю (видна и поверх шапок сзади). Край волнистый —
+## из мелких полукруглых листочков; на светлой стороне пара нарисованных пучков.
+static func _cap(img: Image, kind: PackedByteArray, W: int, H: int, c: Vector2, r: float,
+		near: PackedByteArray, bottom: float, rng: RandomNumberGenerator) -> void:
+	var light := Vector3(-0.55, -0.9, 0.8).normalized()
+	var lobes := int(clampf(r * 0.7, 7.0, 14.0))
+	var phase := rng.randf() * TAU
+	var x0 := maxi(int(c.x - r) - 2, 0)
+	var y0 := maxi(int(c.y - r) - 2, 0)
+	var x1 := mini(int(c.x + r) + 3, W)
+	var y1 := mini(int(c.y + r) + 3, H)
+	var tone := {}  # Vector2i -> тон шапки
+	for y in range(y0, y1):
+		for x in range(x0, x1):
+			if near[y * W + x] == 0:
+				continue
+			var v := Vector2(x + 0.5, y + 0.5) - c
+			var d := v.length()
+			var rr := r - 1.2 + absf(sin(v.angle() * lobes * 0.5 + phase)) * 2.2
+			if d > rr:
+				continue
+			# шар: нормаль к поверхности, свет сверху слева спереди
+			var q := v / r
+			var n := Vector3(q.x, q.y, sqrt(maxf(1.0 - q.length_squared(), 0.0)))
+			var b := n.dot(light)
+			var t := 1
+			if b > 0.05:
+				t = 2
+			if b > 0.4:
+				t = 3
+			if b > 0.7:
+				t = 4
+			if b > 0.88:
+				t = 5
+			if y > bottom - 10.0 and t > 1:
+				t -= 1  # низ всей кроны в тени
+			if d > rr - 1.0:
+				t = 0  # кромка шапки
+			tone[Vector2i(x, y)] = t
+	# фактура: нарисованные пучки листвы меняют тон на ±1 внутри шапки
+	var stamps := _stamps()
+	var yy := y0 + rng.randi_range(0, 3)
+	var row_i := 0
+	while yy < y1:
+		var xx := x0 + (4 if row_i % 2 == 1 else 0) + rng.randi_range(0, 2)
+		while xx < x1:
+			var st: Array = stamps[rng.randi() % stamps.size()]
+			for sy in st.size():
+				var srow: PackedInt32Array = st[sy]
+				for sx in srow.size():
+					var k := Vector2i(xx + sx, yy + sy)
+					if srow[sx] == 0 or not tone.has(k) or tone[k] == 0:
+						continue
+					var add := 0
+					if srow[sx] >= 6:
+						add = 1
+					elif srow[sx] <= 2:
+						add = -1
+					tone[k] = clampi(tone[k] + add, 1, 6)
+			xx += 8
+		yy += 6
+		row_i += 1
+	for k: Vector2i in tone:
+		img.set_pixel(k.x, k.y, TREE_LEAF[tone[k]])
+		kind[k.y * W + k.x] = 2
 
 
 ## Силуэт кластера: круг с волнистым краем, только рядом с живой листвой.

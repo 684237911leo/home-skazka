@@ -16,12 +16,13 @@ const MAX_FALL := 600.0
 const JUMP_BUFFER := 0.12
 
 const SHEET := "res://assets/sprites/hero.png"
-const FRAME := Vector2i(44, 48)
+const FRAME := Vector2i(44, 56)
 ## Порядок кадров в листе (как POSES в tools/art/hero.py).
 const IDLE := [0, 1]
 const WALK := [2, 3, 4, 5, 6, 7]
 const JUMP := 8
-const DIG := [9, 10, 11]
+const FALL := 9
+const DIG := [10, 11, 12]
 
 ## -1..1 от джойстика или клавиш.
 var move_input := 0.0
@@ -51,7 +52,8 @@ func _init() -> void:
 		a.region = Rect2(i * FRAME.x, 0, FRAME.x, FRAME.y)
 		_frames.append(a)
 	# низ ботинок на низу хитбокса
-	_sprite.offset = Vector2(1, H / 2.0 - FRAME.y / 2.0)
+	# +1: нижняя строка кадра пустая, ботинки ставим ровно на верх блока
+	_sprite.offset = Vector2(1, H / 2.0 - FRAME.y / 2.0 + 1.0)
 	_sprite.texture = _frames[IDLE[0]]
 
 
@@ -105,11 +107,12 @@ func _animate(delta: float) -> void:
 	_anim_t += delta
 	var f: int
 	if not is_on_floor():
-		f = JUMP
+		f = JUMP if velocity.y < 0.0 else FALL
 	elif absf(velocity.x) > 5.0:
 		f = WALK[int(_anim_t * absf(velocity.x) / 14.0) % WALK.size()]
 	elif working:
-		f = DIG[int(_anim_t * 9.0) % DIG.size()]
+		# замах, над головой, удар — удар держится дольше
+		f = DIG[mini(int(fmod(_anim_t, 0.5) * 8.0), 2)]
 	else:
 		f = IDLE[int(_anim_t * 1.6) % IDLE.size()]
 	_sprite.texture = _frames[f]
