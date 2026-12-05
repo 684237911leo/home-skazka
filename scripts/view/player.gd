@@ -93,125 +93,147 @@ func _animate(delta: float) -> void:
 
 
 # --- кадры -------------------------------------------------------------------
-# Чиби-пропорции: крупная голова, лохматые волосы, глаза в 3/4. Кадр рисуется
-# по символьным картам 14×28 (смотрит вправо), одежда перекрашивает части тела,
-# затем добавляется контур в 1 px — итог 16×30.
+# Чиби-пропорции как в референсе: крупная лохматая голова, большие глаза.
+# Части тела рисуются по символьным картам (смотрит вправо) на поле 18×30,
+# одежда перекрашивает тело, затем контур в 1 px — итоговый кадр 20×32.
+# Ноги и руки двигаются по позе, тело слегка опускается на широком шаге.
 
 const _HEAD := [
-	"....jjHHH.....",
-	"..jjHHHHHHh...",
-	".jHHHHHHHHHh..",
-	".HHHHjHHHHHHh.",
-	"HHHHHHHHHHHHh.",
-	"HHhHSSHHSHHHh.",
-	"HhHkSSSSSSSHh.",
-	"HhSkSWESSWESh.",
-	"HhSSSWESSWESs.",
-	".hSSSSSSSSSSs.",
-	"..hSSSSSmmSs..",
-	"...sSSSSSSs...",
+	".....aaa.aaa......",
+	"....abbbabbbaa....",
+	"...abbbcbbbcbba...",
+	"..abbccbbbbccbba..",
+	"..abcddcbbccddcba.",
+	".abbccbbbbbbccbba.",
+	".abbbbbbbbbbbbbbba",
+	".abbbbbbbcbbbcbbba",
+	".abbbbbcbSbbcSbbb.",
+	".abbbbSkSSSSSSSbb.",
+	".abbbsSSEESSSEESb.",
+	".abbbsSSWiSSSWiSs.",
+	"..abbsSSSSSSSSSSs.",
+	"..abb.sSSSSSrSSs..",
+	"...a...ssSSSSss...",
 ]
-const _BODY := [
-	".....sSSs.....",
-	"...kSSSSSSs...",
-	"..kSSSSSSSSs..",
-	"..SSSSSSSSSs..",
-	"..SsSSSSSSsS..",
-	"..SsSSSSSSsS..",
-	"..SsUUUUUUsS..",
-	"..ssUUUUUUss..",
-	"....UUUuUU....",
+const _TORSO := [
+	".......sSSs.......",
+	".....yTTTTTTy.....",
+	".....yTTTTTTTt....",
+	".....yTTTTTTTt....",
+	".....yTTTTTTtt....",
+	".....LLLLGLLLL....",
+	".....QPPPPPPPp....",
 ]
-const _LEGS := {
-	"idle": [
-		"....SSs.SSs...",
-		"....SSs.SSs...",
-		"....SSs.SSs...",
-		"....SSs.SSs...",
-		"....SSs.SSs...",
-		"...BBBb.BBBb..",
-		"...bbbb.bbbb..",
-	],
-	"stride": [
-		"....SSs.SSs...",
-		"....SSs..SSs..",
-		"...SSs...SSs..",
-		"...SSs....SSs.",
-		"..SSs.....SSs.",
-		".BBBb.....BBBb",
-		".bbbb.....bbbb",
-	],
-	"pass": [
-		"....SSs.SSs...",
-		".....SSsSs....",
-		".....SSsSs....",
-		".....SSSs.....",
-		".....SSSs.....",
-		"....BBBBBb....",
-		"....bbbbbb....",
-	],
-	"jump": [
-		"....SSs.SSs...",
-		"....SSs..SSs..",
-		"...SSs....SSs.",
-		"...SSs....BBBb",
-		"..BBBb....bbbb",
-		"..bbbb........",
-		"..............",
-	],
+const _COLORS := {
+	"a": Color("3a1f10"), "b": Color("6e3c1c"), "c": Color("9c5a2a"), "d": Color("c88440"),
+	"S": Color("f4c49c"), "s": Color("d8946c"), "k": Color("ffe2c6"), "r": Color("b0584a"),
+	"E": Color("241830"), "W": Color("ffffff"), "i": Color("3a6ac0"),
+	"T": Color("3d74c8"), "y": Color("62a0ea"), "t": Color("27508e"),
+	"L": Color("5a3418"), "G": Color("f2c24a"),
+	"Q": Color("5c6c9c"), "P": Color("3f4c7c"), "p": Color("2a3258"),
+	"B": Color("7a4626"), "O": Color("a0663a"), "o": Color("3e200e"),
+	"U": Color("eeeae2"), "u": Color("bdb6ac"),
 }
-const _PAL := {
-	"H": Color("6b3f22"), "h": Color("4a2a16"), "j": Color("94603a"),
-	"S": Color("f0bf98"), "s": Color("d39470"), "k": Color("ffdcbd"), "m": Color("b8705a"),
-	"E": Color("2a1c2e"), "W": Color("ffffff"),
-	"U": Color("e8e8ee"), "u": Color("b8b8c6"),
-	"B": Color("5a3a22"), "b": Color("3a2414"),
-}
-const _SHIRT := {"S": Color("3d6fb8"), "k": Color("5b8fd6"), "s": Color("2c4f8a")}
-const _PANTS := {"S": Color("4a4f6e"), "s": Color("343852"), "U": Color("4a4f6e"), "u": Color("343852")}
-const _BELT := Color("3a2414")
-const _BUCKLE := Color("e0b050")
+## Без футболки торс телесный; без штанов бёдра в белье, ноги телесные.
+const _NO_SHIRT := {"T": "S", "y": "k", "t": "s"}
+const _NO_PANTS := {"Q": "U", "P": "U", "p": "u", "L": "U", "G": "U"}
+const _BARE_LEG := {"Q": "k", "P": "S", "p": "s"}
+
+## Позы: [шаг передней ноги, задней, подъём передней, задней, опускание тела]
+const _POSES := [
+	[0, 0, 0, 0, 0],    # стоит
+	[2, -2, 0, 0, 1],   # широкий шаг
+	[0, 0, 0, 2, 0],    # проход: задняя нога поднята
+	[-2, 2, 0, 0, 1],   # широкий шаг другой ногой
+	[0, 0, 2, 0, 0],    # проход: передняя поднята
+	[2, -1, 2, 0, 0],   # прыжок
+]
 
 
 func _build_frames() -> void:
 	_frames.clear()
-	for legs in ["idle", "stride", "pass", "stride", "pass", "jump"]:
-		_frames.append(ImageTexture.create_from_image(make_frame_named(legs)))
+	for pose in _POSES:
+		_frames.append(ImageTexture.create_from_image(make_frame_pose(pose)))
 	if _sprite != null:
+		_sprite.offset = Vector2(0, -1)
 		_sprite.texture = _frames[POSE_IDLE]
 
 
-## Для отладки и тестов: кадр по номеру позы.
+## Кадр для тестов и отладки: стоит или прыгает.
 func make_frame(_step: int, jumping: bool) -> Image:
-	return make_frame_named("jump" if jumping else "idle")
+	return make_frame_pose(_POSES[POSE_JUMP if jumping else POSE_IDLE])
 
 
-func make_frame_named(legs: String) -> Image:
-	var rows: Array = _HEAD + _BODY + _LEGS[legs]
-	var img := Image.create(16, 30, false, Image.FORMAT_RGBA8)
+func make_frame_pose(pose: Array) -> Image:
+	var img := Image.create(20, 32, false, Image.FORMAT_RGBA8)
+	var bob: int = pose[4]
+	_leg(img, 6, pose[1], pose[3], true)
+	_arm(img, 4, -pose[1] / 2, bob, true)
+	_map(img, _TORSO, 15 + bob)
+	_map(img, _HEAD, 0 + bob)
+	_leg(img, 9, pose[0], pose[2], false)
+	_arm(img, 11, -pose[0] / 2, bob, false)
+	_outline(img)
+	return img
+
+
+func _color(ch: String) -> Color:
+	if not wear_shirt and _NO_SHIRT.has(ch):
+		ch = _NO_SHIRT[ch]
+	return _COLORS[ch]
+
+
+## Карта символов в кадр; строки ниже 20 (пояс, бёдра) — под штанами.
+func _map(img: Image, rows: Array, top: int) -> void:
 	for y in rows.size():
 		var row: String = rows[y]
 		for x in row.length():
 			var ch := row[x]
 			if ch == ".":
 				continue
-			var c: Color = _PAL[ch]
-			# футболка: торс и короткие рукава
-			if wear_shirt and y >= 13 and y <= 17 and (x >= 3 and x <= 10 or y <= 15):
-				c = _SHIRT.get(ch, c)
-			# штаны: бельё и ноги до ботинок
-			if wear_pants and y >= 18 and y <= 25 and _PANTS.has(ch) and not (y <= 19 and (x <= 3 or x >= 10)):
-				c = _PANTS[ch]
-			img.set_pixel(x + 1, y + 1, c)
-	if wear_pants:
-		for x in range(5, 11):
-			img.set_pixel(x, 19, _BELT)
-		img.set_pixel(8, 19, _BUCKLE)
-	if wear_shirt:
-		img.set_pixel(7, 14, Color("2c4f8a"))  # ворот
-		img.set_pixel(8, 14, Color("2c4f8a"))
-	_outline(img)
-	return img
+			if not wear_pants and _NO_PANTS.has(ch):
+				ch = _NO_PANTS[ch]
+			_put(img, x, top + y, _color(ch))
+
+
+## Нога 3 px: бедро (22–23), голень со сдвигом step (24–26), ботинок 4 px (27–29).
+func _leg(img: Image, x: int, step: int, lift: int, is_back: bool) -> void:
+	var pal := ["Q", "P", "p"]
+	for y in range(22, 27):
+		var dx := 0 if y < 23 else (step / 2 if y < 24 else step)
+		var yy := y - (lift if y >= 24 else lift / 2)
+		for k in 3:
+			var ch: String = pal[k]
+			if not wear_pants:
+				ch = _BARE_LEG[ch]
+			var c := _color(ch)
+			_put(img, x + k + dx, yy, c.darkened(0.2) if is_back else c)
+	var boot := [["O", "B", "B", "B"], ["B", "B", "B", "B"], ["o", "o", "o", "o"]]
+	for r in 3:
+		for k in 4:
+			var c: Color = _COLORS[boot[r][k]]
+			_put(img, x + k + step, 27 + r - lift, c.darkened(0.2) if is_back else c)
+
+
+## Рука 2 px: рукав (16–17), кисть ниже со сдвигом swing (18–20).
+func _arm(img: Image, x: int, swing: int, bob: int, is_back: bool) -> void:
+	for y in range(16, 21):
+		var dx := 0 if y < 18 else swing
+		for k in 2:
+			var ch := "y" if k == 0 else "T"
+			if y >= 18:
+				ch = "S" if k == 0 else "s"
+			if y == 20:
+				ch = "s"
+			var c := _color(ch)
+			_put(img, x + k + dx, y + bob, c.darkened(0.25) if is_back else c)
+
+
+func _put(img: Image, x: int, y: int, c: Color) -> void:
+	# поле 18×30 сдвинуто на 1 px внутрь кадра под контур
+	var p := Vector2i(x + 1, y + 1)
+	if p.x >= 0 and p.y >= 0 and p.x < img.get_width() and p.y < img.get_height():
+		img.set_pixel(p.x, p.y, c)
 
 
 ## Контур в 1 px вокруг непрозрачных пикселей.

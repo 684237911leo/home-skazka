@@ -15,6 +15,8 @@ var _back: TileMapLayer
 var _shadow: TileMapLayer
 var _edges: TileMapLayer
 var _deco: TileMapLayer
+var _overhang: TileMapLayer
+var _leaves: TileMapLayer
 var _cracks: Array[ImageTexture] = []
 var _loaded := {}  # Vector2i -> true
 ## Исходная поверхность по колонкам: выше неё за пустой клеткой небо, ниже — стена.
@@ -32,11 +34,14 @@ func setup(w: WorldData) -> void:
 	_loaded.clear()
 	if _front == null:
 		var ts := _make_tileset()
+		# порядок слоёв = порядок отрисовки
 		_back = _layer(ts, false)
 		_shadow = _layer(ts, false)
-		_deco = _layer(ts, false)
 		_front = _layer(ts, true)
 		_edges = _layer(ts, false)
+		_overhang = _layer(ts, false)
+		_deco = _layer(ts, false)
+		_leaves = _layer(ts, false)
 		for i in 4:
 			_cracks.append(ImageTexture.create_from_image(PixelArt.make_crack_image(i)))
 	_place_edge_walls()
@@ -149,23 +154,38 @@ func _unload_chunk(ch: Vector2i) -> void:
 	for y in range(y0, y0 + CHUNK):
 		for x in range(x0, x0 + CHUNK):
 			var c := Vector2i(x, y)
-			for l in [_front, _back, _shadow, _edges, _deco]:
+			for l in [_front, _back, _shadow, _edges, _deco, _overhang, _leaves]:
 				l.erase_cell(c)
+
+
+const LEAF_SOURCE := 1
 
 
 func _draw_cell(c: Vector2i) -> void:
 	var id := world.get_block(c)
-	if id == Blocks.Id.AIR:
+	# Сам блок (у земли, камня и дёрна три рисунка вперемешку).
+	if id == Blocks.Id.AIR or id == Blocks.Id.LEAVES:
 		_front.erase_cell(c)
-	elif id == Blocks.Id.LEAVES:
-		_front.set_cell(c, 0, Vector2i(_open_mask(c, id), PixelArt.ROW_LEAVES))
 	else:
-		_front.set_cell(c, 0, Vector2i(id, PixelArt.ROW_BLOCKS))
-	# Края блока, открытые в пустоту.
+		_front.set_cell(c, 0, Vector2i(id, _variant_row(c, id)))
+	# Края, открытые в пустоту. У дёрна сверху травинки, а не обводка.
 	var edge := 0
 	if id != Blocks.Id.AIR and id != Blocks.Id.LEAVES:
 		edge = _open_mask(c, id)
+		if id == Blocks.Id.GRASS:
+			edge &= ~PixelArt.EDGE_UP
 	_set_or_erase(_edges, c, edge, PixelArt.ROW_EDGES)
+	var hang := edge & (PixelArt.EDGE_LEFT | PixelArt.EDGE_RIGHT) if id == Blocks.Id.GRASS else 0
+	_set_or_erase(_overhang, c, hang, PixelArt.ROW_OVERHANG)
+	# Крона: листва и ствол внутри кроны рисуются крупными пушистыми шарами.
+	var leafy := id == Blocks.Id.LEAVES
+	if id == Blocks.Id.WOOD:
+		leafy = world.get_block(c + Vector2i.LEFT) == Blocks.Id.LEAVES and world.get_block(c + Vector2i.RIGHT) == Blocks.Id.LEAVES
+	if leafy:
+		var v := _hash(c) % PixelArt.LEAF_VARIANTS
+		_leaves.set_cell(c, LEAF_SOURCE, Vector2i(_open_mask(c, Blocks.Id.LEAVES), v))
+	else:
+		_leaves.erase_cell(c)
 	# Фоновая стена ниже исходной поверхности, где блок её не закрывает.
 	var see_back := id == Blocks.Id.AIR or id == Blocks.Id.LEAVES or id == Blocks.Id.WOOD
 	if see_back and c.y > _surface[c.x]:
@@ -174,15 +194,26 @@ func _draw_cell(c: Vector2i) -> void:
 	else:
 		_back.erase_cell(c)
 		_shadow.erase_cell(c)
-	# Трава и цветы над дёрном.
+	# Травинки и цветы над дёрном.
 	if id == Blocks.Id.AIR and world.get_block(c + Vector2i.DOWN) == Blocks.Id.GRASS:
-		var h := hash(c.x * 7919 + world.seed)
-		if h % 5 < 3:
-			var kind := (h / 5) % 10
-			kind = mini(kind, 2) if kind < 8 else 3 + kind % 2  # цветы реже
-			_deco.set_cell(c, 0, Vector2i(kind, PixelArt.ROW_DECO))
+		var r := _hash(c) % 100
+		if r < 16:
+			_deco.set_cell(c, 0, Vector2i(5 + r % 5, PixelArt.ROW_DECO))
+			return
+		if r < 90:
+			_deco.set_cell(c, 0, Vector2i(r % 5, PixelArt.ROW_DECO))
 			return
 	_deco.erase_cell(c)
+
+
+func _hash(c: Vector2i) -> int:
+	return absi(hash(Vector2i(c.x * 7919 + world.seed, c.y)))
+
+
+func _variant_row(c: Vector2i, id: int) -> int:
+	if id == Blocks.Id.WOOD:
+		return PixelArt.ROW_BLOCKS
+	return [PixelArt.ROW_BLOCKS, PixelArt.ROW_VARIANT_1, PixelArt.ROW_VARIANT_2][_hash(c) % 3]
 
 
 func _set_or_erase(layer: TileMapLayer, c: Vector2i, mask: int, row: int) -> void:
@@ -201,7 +232,7 @@ func _open_mask(c: Vector2i, id: int) -> int:
 	var m := 0
 	for d in _DIRS:
 		var n := world.get_block(c + d[0])
-		var open := n == Blocks.Id.AIR if id == Blocks.Id.LEAVES else n != id and not Blocks.is_solid(n)
+		var open: bool = n == Blocks.Id.AIR if id == Blocks.Id.LEAVES else n != id and not Blocks.is_solid(n)
 		if open:
 			m |= d[1]
 	return m
@@ -250,22 +281,30 @@ func _make_tileset() -> TileSet:
 	ts.add_source(src, 0)
 	var h := TILE / 2.0
 	var square := PackedVector2Array([Vector2(-h, -h), Vector2(h, -h), Vector2(h, h), Vector2(-h, h)])
-	for id in range(1, Blocks.Id.size()):
-		var coords := Vector2i(id, PixelArt.ROW_BLOCKS)
-		src.create_tile(coords)
-		if Blocks.is_solid(id):
-			var data := src.get_tile_data(coords, 0)
-			data.add_collision_polygon(0)
-			data.set_collision_polygon_points(0, 0, square)
+	for row in [PixelArt.ROW_BLOCKS, PixelArt.ROW_VARIANT_1, PixelArt.ROW_VARIANT_2]:
+		for id in range(1, Blocks.Id.size()):
+			var coords := Vector2i(id, row)
+			src.create_tile(coords)
+			if Blocks.is_solid(id):
+				var data := src.get_tile_data(coords, 0)
+				data.add_collision_polygon(0)
+				data.set_collision_polygon_points(0, 0, square)
 	for b in PixelArt.Back.size():
 		src.create_tile(Vector2i(b, PixelArt.ROW_BACK))
 	for m in range(1, 16):
 		src.create_tile(Vector2i(m, PixelArt.ROW_EDGES))
 		src.create_tile(Vector2i(m, PixelArt.ROW_SHADOW))
-	for m in 16:
-		src.create_tile(Vector2i(m, PixelArt.ROW_LEAVES))
+		src.create_tile(Vector2i(m, PixelArt.ROW_OVERHANG))
 	for d in PixelArt.DECO_COUNT:
 		src.create_tile(Vector2i(d, PixelArt.ROW_DECO))
+	# Листва 32×32: картинка больше клетки и рисуется по её центру.
+	var leaves := TileSetAtlasSource.new()
+	leaves.texture = ImageTexture.create_from_image(PixelArt.make_leaf_atlas())
+	leaves.texture_region_size = Vector2i(PixelArt.LEAF_SIZE, PixelArt.LEAF_SIZE)
+	ts.add_source(leaves, LEAF_SOURCE)
+	for v in PixelArt.LEAF_VARIANTS:
+		for m in 16:
+			leaves.create_tile(Vector2i(m, v))
 	return ts
 
 

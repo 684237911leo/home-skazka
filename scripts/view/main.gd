@@ -5,6 +5,8 @@ const SAVE_PATH := "user://home.save"
 const AUTOSAVE_SEC := 30.0
 const TILE := 16
 const ZOOM := 2.0
+## Камера чуть выше персонажа: над землёй видно больше неба, как в референсе.
+const CAM_OFFSET_Y := -56.0
 const SKY := Color(0.55, 0.75, 0.95)
 
 var world: WorldData
@@ -30,7 +32,9 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(SKY)
 	backdrop = Backdrop.new()
 	add_child(backdrop)
-	backdrop.setup(760.0, 1)
+	# в меню камеры нет: пейзаж увеличен вдвое, как в игре
+	backdrop.scale = Vector2(ZOOM, ZOOM)
+	backdrop.setup(330.0, 1)
 	_show_menu()
 
 
@@ -174,7 +178,9 @@ static func world_code(text: String) -> int:
 func start_world(w: WorldData, player_pos: Vector2) -> void:
 	world = w
 	var sx := (WorldGenerator.SPAWN_FROM + WorldGenerator.SPAWN_TO) / 2
-	backdrop.setup(WorldGenerator.surface_y(w, sx) * TILE, w.seed)
+	var ground := WorldGenerator.surface_y(w, sx) * TILE
+	backdrop.scale = Vector2.ONE
+	backdrop.setup(ground, w.seed, ground - Player.H / 2.0 + CAM_OFFSET_Y - _view_size().y / 2.0)
 	view = WorldView.new()
 	add_child(view)
 	view.setup(w)
@@ -185,6 +191,7 @@ func start_world(w: WorldData, player_pos: Vector2) -> void:
 	add_child(player)
 	camera = Camera2D.new()
 	camera.zoom = Vector2(ZOOM, ZOOM)
+	camera.offset = Vector2(0, CAM_OFFSET_Y)
 	camera.limit_left = 0
 	camera.limit_top = 0
 	camera.limit_right = w.width * TILE

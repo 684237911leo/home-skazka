@@ -1,28 +1,42 @@
 class_name PixelArt
 extends RefCounted
-## Вся графика рисуется кодом, без файлов картинок.
-## Каждая картинка детерминирована: свой seed на id, одинакова при каждом запуске.
-## Свет падает сверху слева: светлые края сверху и слева, тень снизу и справа.
+## Вся графика мира рисуется кодом, без файлов картинок.
+## Каждая картинка детерминирована (свой seed), одинакова при каждом запуске.
+## Свет сверху слева: светлые края сверху и слева, тень снизу и справа.
+## Палитры с тёплыми светами и холодными тенями.
 
 const SIZE := 16
-## Фоновые стены за выкопанными клетками (строка 1 атласа).
+## Фоновые стены за выкопанными клетками (строка ROW_BACK атласа).
 enum Back { DIRT, STONE, STONE_DEEP, STONE_ABYSS }
-## Украшения над травой (строка 3 атласа).
-const DECO_COUNT := 5
 
-## Строки атласа.
+## Строки атласа 16×16 (источник 0).
 const ROW_BLOCKS := 0
 const ROW_BACK := 1
 const ROW_EDGES := 2  # 16 вариантов: биты 1 верх, 2 право, 4 низ, 8 лево открыты
 const ROW_DECO := 3
 const ROW_SHADOW := 4  # 16 вариантов тени на стене от соседних блоков
-const ROW_LEAVES := 5  # листва с резным краем, биты как у ROW_EDGES
+const ROW_OVERHANG := 5  # трава, свисающая с боков дёрна
+const ROW_VARIANT_1 := 6  # другие рисунки тех же блоков, чтобы земля не шла узором
+const ROW_VARIANT_2 := 7
+const ATLAS_ROWS := 8
+## Листва (источник 1): клетки 32×32, рисуются по центру клетки и выходят за неё.
+const LEAF_SIZE := 32
+const LEAF_VARIANTS := 3
+const DECO_COUNT := 10
+
 const EDGE_UP := 1
 const EDGE_RIGHT := 2
 const EDGE_DOWN := 4
 const EDGE_LEFT := 8
 
-const OUTLINE := Color("1b1420")
+## Палитры от тёмного к светлому.
+const GRASS := [Color("1d4528"), Color("2c7330"), Color("46a032"), Color("74c93c"), Color("b2e85c")]
+const DIRT := [Color("2a140d"), Color("4a2516"), Color("6a3a20"), Color("8a522a"), Color("ab6d3a")]
+const STONE := [Color("2c2c3c"), Color("4a4d62"), Color("676c86"), Color("868ca6"), Color("aeb4ca")]
+const BEDROCK := [Color("0f0b16"), Color("1d1629"), Color("2d2440"), Color("3f3458"), Color("54486e")]
+const BARK := [Color("26140c"), Color("432414"), Color("643a1e"), Color("845026"), Color("a46a34")]
+const LEAF := [Color("10301c"), Color("1d5a2a"), Color("2c7a2e"), Color("4a9e36"), Color("7cc44a")]
+const OUTLINE := Color("1a1220")
 
 static var _cache := {}
 
@@ -34,17 +48,27 @@ static func block_texture(id: int) -> ImageTexture:
 
 
 static func make_atlas() -> Image:
-	var img := Image.create(SIZE * 16, SIZE * 6, false, Image.FORMAT_RGBA8)
+	var img := Image.create(SIZE * 16, SIZE * ATLAS_ROWS, false, Image.FORMAT_RGBA8)
 	for id in Blocks.Id.size():
 		_put(img, make_block_image(id), id, ROW_BLOCKS)
+		_put(img, make_block_image(id, 1), id, ROW_VARIANT_1)
+		_put(img, make_block_image(id, 2), id, ROW_VARIANT_2)
 	for b in Back.size():
 		_put(img, make_back_image(b), b, ROW_BACK)
 	for m in 16:
 		_put(img, make_edge_image(m), m, ROW_EDGES)
 		_put(img, make_shadow_image(m), m, ROW_SHADOW)
-		_put(img, make_leaves_image(m), m, ROW_LEAVES)
+		_put(img, make_overhang_image(m), m, ROW_OVERHANG)
 	for d in DECO_COUNT:
 		_put(img, make_deco_image(d), d, ROW_DECO)
+	return img
+
+
+static func make_leaf_atlas() -> Image:
+	var img := Image.create(LEAF_SIZE * 16, LEAF_SIZE * LEAF_VARIANTS, false, Image.FORMAT_RGBA8)
+	for v in LEAF_VARIANTS:
+		for m in 16:
+			img.blit_rect(make_leaves_image(m, v), Rect2i(0, 0, LEAF_SIZE, LEAF_SIZE), Vector2i(m * LEAF_SIZE, v * LEAF_SIZE))
 	return img
 
 
@@ -52,12 +76,21 @@ static func _put(atlas: Image, tile: Image, col: int, row: int) -> void:
 	atlas.blit_rect(tile, Rect2i(0, 0, SIZE, SIZE), Vector2i(col * SIZE, row * SIZE))
 
 
+static func _pal(p: Array, t: float) -> Color:
+	return p[clampi(int(round(t)), 0, p.size() - 1)]
+
+
+static func _rng(salt: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = salt
+	return rng
+
+
 # --- блоки -------------------------------------------------------------------
 
-static func make_block_image(id: int) -> Image:
+static func make_block_image(id: int, variant := 0) -> Image:
 	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1000 + id
+	var rng := _rng(1000 + id * 10 + variant)
 	match id:
 		Blocks.Id.AIR:
 			pass
@@ -67,38 +100,26 @@ static func make_block_image(id: int) -> Image:
 			_dirt(img, rng)
 			_grass_top(img, rng)
 		Blocks.Id.STONE:
-			_cobble(img, rng, _STONE)
+			_rocks(img, rng, STONE, 3)
 		Blocks.Id.COAL:
-			_cobble(img, rng, _STONE)
-			_ore(img, rng, [Color("0e0d12"), Color("24232c"), Color("6a6a80")])
+			_rocks(img, rng, STONE, 3)
+			_ore(img, rng, [Color("0b0a10"), Color("1e1d28"), Color("3a3a4e"), Color("9aa0c0")])
 		Blocks.Id.IRON:
-			_cobble(img, rng, _STONE)
-			_ore(img, rng, [Color("9a4e24"), Color("d98a4e"), Color("ffd2a0")])
+			_rocks(img, rng, STONE, 3)
+			_ore(img, rng, [Color("6e3218"), Color("b8652e"), Color("e8a060"), Color("ffe0b8")])
 		Blocks.Id.WOOD:
 			_bark(img, rng)
 		Blocks.Id.LEAVES:
-			_leaves(img, rng)
+			# значок для кнопок; в мире листва рисуется крупными кронами (make_leaves_image)
+			img.blit_rect(make_leaves_image(0, 0), Rect2i(8, 8, SIZE, SIZE), Vector2i.ZERO)
 		Blocks.Id.BEDROCK:
-			_cobble(img, rng, _BEDROCK)
+			_rocks(img, rng, BEDROCK, 4)
 		_:
 			img.fill(Color.MAGENTA)
 	return img
 
 
-## Палитры от тёмного к светлому.
-const _DIRT := [Color("3e2618"), Color("5a3722"), Color("74482b"), Color("8d5b36"), Color("a87446")]
-const _STONE := [Color("3c3d47"), Color("54566a"), Color("6a6d80"), Color("80849a"), Color("9a9eb2")]
-const _BEDROCK := [Color("15111c"), Color("231c2e"), Color("30283f"), Color("3e3550"), Color("4d4362")]
-const _GRASS := [Color("2a5c22"), Color("3d8a2c"), Color("56a834"), Color("7cc843"), Color("a8e060")]
-const _BARK := [Color("3a2414"), Color("4e321c"), Color("654226"), Color("7c5430"), Color("93683d")]
-const _LEAF := [Color("1e4423"), Color("2a5e2c"), Color("3a7c36"), Color("519d43"), Color("72bb55")]
-
-
-static func _pal(p: Array, t: float) -> Color:
-	return p[clampi(int(round(t)), 0, p.size() - 1)]
-
-
-## Плавный тайлящийся шум 0..1 на сетке 4×4 (края совпадают с соседним блоком того же типа).
+## Плавный тайлящийся шум 0..1 (края совпадают с соседним блоком того же типа).
 static func _value_noise(rng: RandomNumberGenerator, cells := 4) -> PackedFloat32Array:
 	var grid := PackedFloat32Array()
 	for i in cells * cells:
@@ -122,59 +143,68 @@ static func _value_noise(rng: RandomNumberGenerator, cells := 4) -> PackedFloat3
 	return out
 
 
+## Земля: тёмные пятна, комья со светлым верхом, камешки и трещинки.
 static func _dirt(img: Image, rng: RandomNumberGenerator) -> void:
 	var n := _value_noise(rng)
 	for y in SIZE:
 		for x in SIZE:
-			var t := 1.4 + n[y * SIZE + x] * 1.2 + (rng.randf() - 0.5) * 0.6
-			img.set_pixel(x, y, _pal(_DIRT, t))
-	# комья: тёмный низ-право, светлый верх-лево
-	for i in 5:
-		var p := Vector2i(rng.randi_range(0, 13), rng.randi_range(0, 13))
-		var w := rng.randi_range(2, 3)
-		var h := rng.randi_range(1, 2)
-		for dy in range(-1, h + 1):
-			for dx in range(-1, w + 1):
-				var q := Vector2i(posmod(p.x + dx, SIZE), posmod(p.y + dy, SIZE))
-				var c: Color
-				if dy == -1 or dx == -1:
-					c = _DIRT[0] if dy == h or dx == w else _DIRT[1]
-				elif dy == h or dx == w:
-					c = _DIRT[0]
-				else:
-					c = _DIRT[3] if dy == 0 else _DIRT[2]
-				if (dx == -1 or dx == w) and (dy == -1 or dy == h):
+			var t := 1.5 + n[y * SIZE + x] * 1.3 + (rng.randf() - 0.5) * 0.3
+			img.set_pixel(x, y, _pal(DIRT, t))
+	# комья
+	for i in 4:
+		var p := Vector2i(rng.randi_range(0, 15), rng.randi_range(0, 15))
+		var w := rng.randi_range(2, 4)
+		var h := rng.randi_range(2, 3)
+		for dy in h:
+			for dx in w:
+				if (dx == 0 or dx == w - 1) and (dy == 0 or dy == h - 1) and w > 2:
 					continue
-				img.set_pixel(q.x, q.y, c)
-	# светлые крупинки
-	for i in 5:
-		img.set_pixel(rng.randi_range(0, 15), rng.randi_range(0, 15), _DIRT[4])
+				var c: Color = DIRT[3] if dy == 0 or dx == 0 else DIRT[2]
+				img.set_pixel(posmod(p.x + dx, SIZE), posmod(p.y + dy, SIZE), c)
+			img.set_pixel(posmod(p.x + w / 2, SIZE), posmod(p.y + h, SIZE), DIRT[0])
+		for dy in h:
+			img.set_pixel(posmod(p.x + w, SIZE), posmod(p.y + dy, SIZE), DIRT[1])
+	# камешки
+	for i in 2:
+		var p := Vector2i(rng.randi_range(0, 14), rng.randi_range(0, 14))
+		img.set_pixel(p.x, p.y, Color("a08c80"))
+		img.set_pixel(p.x + 1, p.y, Color("7a6660"))
+		img.set_pixel(p.x, p.y + 1, Color("5a4644"))
+		img.set_pixel(p.x + 1, p.y + 1, DIRT[0])
+	# тёмные трещинки
+	for i in 3:
+		var p := Vector2i(rng.randi_range(0, 15), rng.randi_range(0, 15))
+		for k in rng.randi_range(2, 3):
+			img.set_pixel(posmod(p.x + k, SIZE), posmod(p.y + (k % 2), SIZE), DIRT[0])
 
 
-## Толстый дёрн со свисающими травинками.
+## Толстый дёрн: травинки, неровный низ, светлая кромка.
 static func _grass_top(img: Image, rng: RandomNumberGenerator) -> void:
 	for x in SIZE:
-		var depth := 5 + rng.randi_range(0, 1)
-		if rng.randf() < 0.35:
-			depth += rng.randi_range(1, 3)  # свисающая травинка
-		for y in depth:
-			var t := 3.6 - y * 0.55 + (rng.randf() - 0.5) * 0.6
-			if y == depth - 1:
-				t = 1.0
-			img.set_pixel(x, y, _pal(_GRASS, t))
-		img.set_pixel(x, depth, _DIRT[0])  # тень под дёрном
-		img.set_pixel(x, 0, _GRASS[4] if rng.randf() < 0.7 else _GRASS[3])
-	for i in 3:  # блики
-		img.set_pixel(rng.randi_range(0, 15), rng.randi_range(1, 2), _GRASS[4])
+		var d := 5 + rng.randi_range(0, 1)
+		if rng.randf() < 0.4:
+			d += rng.randi_range(1, 3)
+		for y in d:
+			var t := 3.4 - y * 0.5
+			if (x + y / 3) % 3 == 0:
+				t += 0.6  # вертикальные травинки
+			if rng.randf() < 0.15:
+				t -= 0.8
+			img.set_pixel(x, y, _pal(GRASS, t))
+		img.set_pixel(x, d - 1, GRASS[1])
+		img.set_pixel(x, d, GRASS[0])  # тень под дёрном
+		if d + 1 < SIZE:
+			img.set_pixel(x, d + 1, img.get_pixel(x, d + 1).darkened(0.35))
+		img.set_pixel(x, 0, GRASS[4] if x % 3 != 1 else GRASS[3])
 
 
-## Булыжная кладка: ячейки Вороного, тёмные швы, светлый верх-лево у каждого камня.
-static func _cobble(img: Image, rng: RandomNumberGenerator, pal: Array) -> void:
+## Камень: округлые камни с тёмными швами, светлым краем сверху-слева и бликом.
+static func _rocks(img: Image, rng: RandomNumberGenerator, pal: Array, count: int) -> void:
 	var pts: Array[Vector2] = []
 	var tone: Array[float] = []
-	for i in 5:
+	for i in count:
 		pts.append(Vector2(rng.randf() * SIZE, rng.randf() * SIZE))
-		tone.append(rng.randf() * 0.8)
+		tone.append(rng.randf_range(-0.4, 0.4))
 	for y in SIZE:
 		for x in SIZE:
 			var p := Vector2(x + 0.5, y + 0.5)
@@ -194,107 +224,122 @@ static func _cobble(img: Image, rng: RandomNumberGenerator, pal: Array) -> void:
 							center = q
 						elif d < d2:
 							d2 = d
+			var edge := d2 - d1
 			var c: Color
-			if d2 - d1 < 1.1:
+			if edge < 1.0:
 				c = pal[0]
 			else:
-				var lit := (center - p).dot(Vector2(1, 1).normalized()) / 3.5  # верх-лево светлее
-				var t := 2.0 + tone[k] + lit + (rng.randf() - 0.5) * 0.5
-				if d2 - d1 < 2.2:
-					t -= 0.8
+				var dir := (p - center).normalized()
+				var lit := -dir.dot(Vector2(1, 1).normalized())  # >0: сторона к свету
+				var t := 2.2 + tone[k]
+				if edge < 2.6:
+					t += 1.2 if lit > 0.2 else (-1.0 if lit < -0.2 else 0.0)
+				else:
+					t += lit * 0.4
+				t += (rng.randf() - 0.5) * 0.15
 				c = _pal(pal, t)
 			img.set_pixel(x, y, c)
+	for i in pts.size():  # блики
+		var q := Vector2i(posmod(int(pts[i].x) - 1, SIZE), posmod(int(pts[i].y) - 1, SIZE))
+		img.set_pixel(q.x, q.y, pal[4])
 
 
+## Самородки: обведённые, с бликом. pal: [контур, тень, цвет, блик].
 static func _ore(img: Image, rng: RandomNumberGenerator, pal: Array) -> void:
-	var spots := [Vector2i(3, 3), Vector2i(10, 4), Vector2i(5, 10), Vector2i(11, 11)]
-	for s in spots:
-		var c: Vector2i = s + Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
-		var r := rng.randf_range(1.6, 2.4)
+	var spots := [Vector2i(4, 4), Vector2i(11, 5), Vector2i(6, 11), Vector2i(12, 12)]
+	var skip := rng.randi_range(0, 3)
+	for si in spots.size():
+		if si == skip:
+			continue
+		var c: Vector2i = spots[si] + Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
+		var r := rng.randf_range(1.8, 2.6)
+		var shape := {}
 		for y in range(-3, 4):
 			for x in range(-3, 4):
-				var d := Vector2(x, y).length()
-				if d > r:
-					continue
-				var t := 1.0
-				if x + y < -1:
-					t = 2.0
-				elif x + y > 1:
-					t = 0.0
-				var col: Color = pal[int(t)]
-				img.set_pixel(clampi(c.x + x, 0, 15), clampi(c.y + y, 0, 15), col)
-		# тень снизу-справа и блик
-		img.set_pixel(clampi(c.x + 2, 0, 15), clampi(c.y + 2, 0, 15), Color(0, 0, 0, 0.6).blend(Color(_STONE[0], 0.5)))
-		img.set_pixel(clampi(c.x - 1, 0, 15), clampi(c.y - 1, 0, 15), Color.WHITE.lerp(pal[2], 0.3))
+				if Vector2(x, y).length() <= r:
+					shape[Vector2i(x, y)] = true
+		for q in shape:
+			var p: Vector2i = c + q
+			if p.x < 0 or p.y < 0 or p.x >= SIZE or p.y >= SIZE:
+				continue
+			var t: Color = pal[2]
+			if q.x + q.y >= 2:
+				t = pal[1]
+			elif q.x + q.y <= -2:
+				t = pal[3]
+			var border := false
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if not shape.has(q + d):
+					border = true
+			if border and q.x + q.y > -2:
+				t = pal[0]
+			img.set_pixel(p.x, p.y, t)
 
 
 static func _bark(img: Image, rng: RandomNumberGenerator) -> void:
 	var n := _value_noise(rng, 2)
 	for x in SIZE:
-		# ствол круглый: середина светлее краёв
-		var round_t := 1.0 - absf(x - 6.5) / 8.0
-		var ridge := 0.6 if x % 4 == 1 else 0.0
+		var round_t := 1.0 - absf(x - 6.0) / 8.0  # ствол круглый, свет слева
+		var groove := 1.0 if x % 5 == 2 else 0.0
 		for y in SIZE:
-			var t := 0.6 + round_t * 2.6 - ridge + n[y * SIZE + x] * 0.8 + (rng.randf() - 0.5) * 0.4
-			img.set_pixel(x, y, _pal(_BARK, t))
-	# трещины коры
-	for i in 3:
-		var x := rng.randi_range(1, 14)
-		var y := rng.randi_range(0, 11)
-		for k in rng.randi_range(2, 4):
-			img.set_pixel(x, (y + k) % SIZE, _BARK[0])
+			var t := 0.8 + round_t * 2.8 - groove * 1.2 + n[y * SIZE + x] * 0.6 + (rng.randf() - 0.5) * 0.3
+			img.set_pixel(x, y, _pal(BARK, t))
+	for i in 2:  # сучки
+		var x := rng.randi_range(3, 11)
+		var y := rng.randi_range(2, 12)
+		img.set_pixel(x, y, BARK[0])
+		img.set_pixel(x + 1, y, BARK[1])
+		img.set_pixel(x, y - 1, BARK[3])
+	img.set_pixel(0, rng.randi_range(0, 15), BARK[1])
 
 
-static func _leaves(img: Image, rng: RandomNumberGenerator) -> void:
-	img.fill(_LEAF[0])
-	# кучки листьев: светлые сверху-слева
-	for i in 14:
-		var c := Vector2(rng.randf() * SIZE, rng.randf() * SIZE)
-		var r := rng.randf_range(2.0, 3.4)
-		for y in range(int(c.y - r) - 1, int(c.y + r) + 2):
-			for x in range(int(c.x - r) - 1, int(c.x + r) + 2):
-				var p := Vector2(x + 0.5, y + 0.5)
-				var d := p.distance_to(c)
-				if d > r:
-					continue
-				var lit := (c - p).dot(Vector2(1, 1).normalized()) / r
-				img.set_pixel(posmod(x, SIZE), posmod(y, SIZE), _pal(_LEAF, 2.2 + lit * 1.6))
-	# просветы
-	for i in 4:
-		var p := Vector2i(rng.randi_range(0, 15), rng.randi_range(0, 15))
-		img.set_pixel(p.x, p.y, Color(0, 0, 0, 0))
+# --- листва ------------------------------------------------------------------
 
-
-## Листва, у которой открытые стороны обкусаны волной и обведены.
-static func make_leaves_image(mask: int) -> Image:
-	var img := make_block_image(Blocks.Id.LEAVES)
-	var bite := [0, 1, 2, 2, 1, 0, 0, 1, 3, 2, 1, 0, 1, 2, 1, 0]
-	for i in SIZE:
-		for k in bite[i]:
-			if mask & EDGE_UP:
-				img.set_pixel(i, k, Color(0, 0, 0, 0))
-			if mask & EDGE_DOWN:
-				img.set_pixel(SIZE - 1 - i, SIZE - 1 - k, Color(0, 0, 0, 0))
-			if mask & EDGE_LEFT:
-				img.set_pixel(k, SIZE - 1 - i, Color(0, 0, 0, 0))
-			if mask & EDGE_RIGHT:
-				img.set_pixel(SIZE - 1 - k, i, Color(0, 0, 0, 0))
-	if mask == 0:
-		return img
-	# контур по краю выреза; сверху-слева светлый
-	var src := img.duplicate() as Image
-	for y in SIZE:
-		for x in SIZE:
-			if src.get_pixel(x, y).a == 0.0:
+## Клетка листвы — пушистый шар радиусом ~12 px на картинке 32×32 с клеткой посередине.
+## Соседние шары перекрываются, и крона получается круглой, из комков, без ступенек.
+## Тёмный контур только в сторону открытых соседей (mask): внутри кроны его нет.
+static func make_leaves_image(mask: int, variant: int) -> Image:
+	var S := LEAF_SIZE
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var rng := _rng(5000 + mask * 7 + variant * 131)
+	var c: Vector2 = [Vector2(16, 16), Vector2(17, 15), Vector2(15, 17)][variant % 3]
+	var phase := rng.randf() * TAU
+	var lobes := 5 + variant
+	var shade_down := 0.6 if mask & EDGE_DOWN else 0.0
+	var light_up := 0.4 if mask & EDGE_UP else 0.0
+	for y in S:
+		for x in S:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var v := p - c
+			var d := v.length()
+			var dir := v / maxf(d, 0.001)
+			var R := 12.4 + sin(dir.angle() * lobes + phase) * 1.2
+			if d > R:
 				continue
-			var up := y == 0 and mask & EDGE_UP or y > 0 and src.get_pixel(x, y - 1).a == 0.0
-			var left := x == 0 and mask & EDGE_LEFT or x > 0 and src.get_pixel(x - 1, y).a == 0.0
-			var down := y == SIZE - 1 and mask & EDGE_DOWN or y < SIZE - 1 and src.get_pixel(x, y + 1).a == 0.0
-			var right := x == SIZE - 1 and mask & EDGE_RIGHT or x < SIZE - 1 and src.get_pixel(x + 1, y).a == 0.0
-			if down or right:
-				img.set_pixel(x, y, Color("143018"))
-			elif up or left:
-				img.set_pixel(x, y, _LEAF[4])
+			var open := (dir.y < -0.38 and mask & EDGE_UP) or (dir.x > 0.38 and mask & EDGE_RIGHT) \
+				or (dir.y > 0.38 and mask & EDGE_DOWN) or (dir.x < -0.38 and mask & EDGE_LEFT)
+			var lit := -dir.dot(Vector2(1, 1).normalized())
+			var t := 2.0 + light_up
+			if lit > 0.3 and d > R * 0.35:
+				t = 3.0 + light_up
+			if lit > 0.72 and d > R * 0.62:
+				t = 4.0
+			if lit < -0.4 and d > R * 0.5:
+				t = 1.0
+			if dir.y > 0.2:
+				t -= shade_down
+			var col := _pal(LEAF, t)
+			if R - d < 1.2 and (open or lit < -0.55):
+				col = LEAF[0]
+			img.set_pixel(x, y, col)
+	# листочки-искры для фактуры
+	for i in 7:
+		var q := Vector2i(rng.randi_range(7, 24), rng.randi_range(7, 24))
+		if img.get_pixel(q.x, q.y).a > 0.0 and img.get_pixel(q.x + 1, q.y).a > 0.0:
+			var light := rng.randf() < 0.6
+			img.set_pixel(q.x, q.y, LEAF[4] if light else LEAF[1])
+			if light:
+				img.set_pixel(q.x + 1, q.y, LEAF[3])
 	return img
 
 
@@ -302,45 +347,40 @@ static func make_leaves_image(mask: int) -> Image:
 
 static func make_back_image(kind: int) -> Image:
 	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2000 + kind
+	var rng := _rng(2000 + kind)
 	if kind == Back.DIRT:
 		_dirt(img, rng)
-		_tint(img, Color("24160f"), 0.5)
+		_tint(img, Color("1c0e10"), 0.55)
 	else:
-		# гладкая плитняковая стена: фон не спорит с блоками
-		var n := _value_noise(rng)
-		for y in SIZE:
-			for x in SIZE:
-				var t := 1.5 + n[y * SIZE + x] * 1.5 + (rng.randf() - 0.5) * 0.4
-				if (y % 8 == 7) or ((x + (8 if y >= 8 else 0)) % 16 == 0):
-					t = 0.0  # швы кладки
-				img.set_pixel(x, y, _pal(_STONE, t))
-		var tints := {Back.STONE: [Color("1a1b26"), 0.62], Back.STONE_DEEP: [Color("161427"), 0.66],
-			Back.STONE_ABYSS: [Color("1e1030"), 0.7]}
+		_rocks(img, rng, STONE, 3)
+		var tints := {Back.STONE: [Color("15142a"), 0.6], Back.STONE_DEEP: [Color("17112e"), 0.64],
+			Back.STONE_ABYSS: [Color("1e0d36"), 0.68]}
 		_tint(img, tints[kind][0], tints[kind][1])
 	return img
 
 
 static func _tint(img: Image, c: Color, amount: float) -> void:
-	for y in SIZE:
-		for x in SIZE:
-			img.set_pixel(x, y, img.get_pixel(x, y).lerp(c, amount))
+	for y in img.get_height():
+		for x in img.get_width():
+			var p := img.get_pixel(x, y)
+			if p.a > 0.0:
+				img.set_pixel(x, y, p.lerp(c, amount))
 
 
-## Обводка открытых сторон блока: блик сверху и слева, тень снизу и справа.
+## Обводка открытых сторон блока: тёмный край, блик сверху и слева, тень снизу и справа.
 static func make_edge_image(mask: int) -> Image:
 	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	var dark := Color(OUTLINE, 0.85)
+	var dark := Color(OUTLINE, 0.7)
 	for i in SIZE:
 		if mask & EDGE_UP:
-			_blend(img, i, 1, Color(1, 1, 1, 0.22))
+			_blend(img, i, 1, Color(1, 0.95, 0.8, 0.28))
 		if mask & EDGE_LEFT:
-			_blend(img, 1, i, Color(1, 1, 1, 0.12))
+			_blend(img, 1, i, Color(1, 0.95, 0.8, 0.14))
 		if mask & EDGE_DOWN:
-			_blend(img, i, SIZE - 2, Color(0, 0, 0, 0.25))
+			_blend(img, i, SIZE - 2, Color(0.05, 0, 0.1, 0.3))
+			_blend(img, i, SIZE - 3, Color(0.05, 0, 0.1, 0.12))
 		if mask & EDGE_RIGHT:
-			_blend(img, SIZE - 2, i, Color(0, 0, 0, 0.18))
+			_blend(img, SIZE - 2, i, Color(0.05, 0, 0.1, 0.22))
 	for i in SIZE:
 		if mask & EDGE_UP:
 			img.set_pixel(i, 0, dark)
@@ -350,10 +390,8 @@ static func make_edge_image(mask: int) -> Image:
 			img.set_pixel(0, i, dark)
 		if mask & EDGE_RIGHT:
 			img.set_pixel(SIZE - 1, i, dark)
-	# скруглённые наружные углы
-	var corners := [[EDGE_UP | EDGE_LEFT, 0, 0], [EDGE_UP | EDGE_RIGHT, SIZE - 1, 0],
-		[EDGE_DOWN | EDGE_LEFT, 0, SIZE - 1], [EDGE_DOWN | EDGE_RIGHT, SIZE - 1, SIZE - 1]]
-	for c in corners:
+	for c in [[EDGE_UP | EDGE_LEFT, 0, 0], [EDGE_UP | EDGE_RIGHT, SIZE - 1, 0],
+			[EDGE_DOWN | EDGE_LEFT, 0, SIZE - 1], [EDGE_DOWN | EDGE_RIGHT, SIZE - 1, SIZE - 1]]:
 		if mask & c[0] == c[0]:
 			img.set_pixel(c[1], c[2], Color(0, 0, 0, 0))
 	return img
@@ -366,7 +404,7 @@ static func make_shadow_image(mask: int) -> Image:
 		for x in SIZE:
 			var a := 0.0
 			if mask & EDGE_UP:
-				a = maxf(a, 0.6 * (1.0 - y / 6.0))
+				a = maxf(a, 0.65 * (1.0 - y / 7.0))
 			if mask & EDGE_LEFT:
 				a = maxf(a, 0.45 * (1.0 - x / 5.0))
 			if mask & EDGE_RIGHT:
@@ -374,7 +412,26 @@ static func make_shadow_image(mask: int) -> Image:
 			if mask & EDGE_DOWN:
 				a = maxf(a, 0.3 * (1.0 - (SIZE - 1 - y) / 4.0))
 			if a > 0.0:
-				img.set_pixel(x, y, Color(0, 0, 0, a))
+				img.set_pixel(x, y, Color(0.03, 0.0, 0.08, a))
+	return img
+
+
+## Трава свисает по открытым бокам дёрна (используются биты лево/право).
+static func make_overhang_image(mask: int) -> Image:
+	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var rng := _rng(6000 + mask)
+	for side in [EDGE_LEFT, EDGE_RIGHT]:
+		if not mask & side:
+			continue
+		for k in 3:
+			var x: int = k if side == EDGE_LEFT else SIZE - 1 - k
+			var len := 9 - k * 2 + rng.randi_range(-1, 2)
+			for y in len:
+				var c: Color = GRASS[3] if k > 0 or side == EDGE_LEFT else GRASS[2]
+				if y >= len - 1:
+					c = GRASS[1]
+				img.set_pixel(x, y, c)
+			img.set_pixel(x, len, Color(OUTLINE, 0.6))
 	return img
 
 
@@ -384,42 +441,52 @@ static func _blend(img: Image, x: int, y: int, c: Color) -> void:
 
 # --- украшения ---------------------------------------------------------------
 
-## 0–2: пучки травы, 3: красный цветок, 4: жёлтый цветок. Стоят на клетке над травой.
+## 0–4: пучки травы разной высоты, 5–9: цветы (красный, жёлтый, розовый, сиреневый, белый).
+## Стоят на клетке над травой, низ картинки касается дёрна.
 static func make_deco_image(kind: int) -> Image:
 	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3000 + kind
-	var blades := 5 if kind < 3 else 3
+	var rng := _rng(3000 + kind)
+	var blades := 7 if kind < 5 else 4
+	var tall := 3 + (kind % 5) if kind < 5 else 4
 	for i in blades:
-		var x := rng.randi_range(1, 14)
-		var h := rng.randi_range(2, 4 + kind)
+		var x := rng.randi_range(0, 15)
+		var h := rng.randi_range(2, tall + 1)
 		var lean := rng.randi_range(-1, 1)
 		for k in h:
-			var px := clampi(x + (lean if k > h / 2 else 0), 0, 15)
-			img.set_pixel(px, SIZE - 1 - k, _GRASS[3] if k < h - 1 else _GRASS[4])
-		img.set_pixel(x, SIZE - 1, _GRASS[1])
-	if kind >= 3:
-		var petal := Color("e0484f") if kind == 3 else Color("f2c94c")
-		var cx := 7
-		for k in 6:
-			img.set_pixel(cx, SIZE - 1 - k, _GRASS[2])
-		img.set_pixel(cx - 1, SIZE - 4, _GRASS[3])
-		var top := SIZE - 8
+			var px := clampi(x + (lean if k >= h - 2 and h > 2 else 0), 0, 15)
+			var c: Color = GRASS[2] if k < h / 2 else GRASS[3]
+			if k == h - 1:
+				c = GRASS[4]
+			img.set_pixel(px, SIZE - 1 - k, c)
+		img.set_pixel(x, SIZE - 1, GRASS[1])
+	if kind >= 5:
+		var petals := [Color("e03a4a"), Color("f6c33a"), Color("f07ab8"), Color("a070e0"), Color("f4f0e8")]
+		var dark := [Color("8c1c30"), Color("b07a14"), Color("a83c7c"), Color("5c3a9a"), Color("b0aca8")]
+		var petal: Color = petals[kind - 5]
+		var shade: Color = dark[kind - 5]
+		var cx := 6 + rng.randi_range(0, 3)
+		var stem := rng.randi_range(5, 8)
+		for k in stem:
+			img.set_pixel(cx, SIZE - 1 - k, GRASS[1] if k % 3 else GRASS[2])
+		img.set_pixel(cx + 1, SIZE - 3, GRASS[3])
+		img.set_pixel(cx + 2, SIZE - 4, GRASS[3])
+		var top := SIZE - 1 - stem
 		for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
 			img.set_pixel(cx + d.x, top + d.y, petal)
-		img.set_pixel(cx, top, Color("fff1b8"))
+		for d in [Vector2i(1, 1), Vector2i(-1, 1)]:
+			img.set_pixel(cx + d.x, top + d.y, shade)
+		img.set_pixel(cx - 1, top - 1, petal.lightened(0.3))
+		img.set_pixel(cx, top, Color("ffe680") if kind != 6 else Color("c0601a"))
 	return img
 
 
 ## Трещины поверх копаемого блока, stage 0..3.
 static func make_crack_image(stage: int) -> Image:
 	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4000
-	var c := Color(0, 0, 0, 0.75)
+	var rng := _rng(4000)
+	var c := Color(0.05, 0.02, 0.08, 0.8)
 	var hl := Color(1, 1, 1, 0.25)
-	var lines := 2 + stage * 2
-	for i in lines:
+	for i in 2 + stage * 2:
 		var p := Vector2i(7 + rng.randi_range(-1, 1), 7 + rng.randi_range(-1, 1))
 		var dir := Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
 		if dir == Vector2i.ZERO:
