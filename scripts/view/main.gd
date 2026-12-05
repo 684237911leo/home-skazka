@@ -11,6 +11,9 @@ var world: WorldData
 var view: WorldView
 var player: Player
 var camera: Camera2D
+var backdrop: Backdrop
+var _shade: CanvasModulate
+var _lamp: PointLight2D
 var touch: TouchControls
 var _held := false
 var _held_cell := Vector2i.ZERO
@@ -25,6 +28,9 @@ var _autosave: Timer
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(SKY)
+	backdrop = Backdrop.new()
+	add_child(backdrop)
+	backdrop.setup(760.0, 1)
 	_show_menu()
 
 
@@ -40,7 +46,10 @@ func _show_menu() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 24)
 	center.add_child(box)
-	box.add_child(_label("Worldbound", 64))
+	var title := _label("Worldbound", 96)
+	title.add_theme_color_override("font_color", Color("ffe9b0"))
+	title.add_theme_constant_override("outline_size", 18)
+	box.add_child(title)
 	if not _saved.is_empty():
 		var cont := _button("Продолжить")
 		cont.pressed.connect(_continue)
@@ -57,6 +66,8 @@ func _show_menu() -> void:
 	_code_edit.placeholder_text = "Код мира"
 	_code_edit.custom_minimum_size = Vector2(260, 90)
 	_code_edit.add_theme_font_size_override("font_size", 36)
+	_code_edit.add_theme_stylebox_override("normal", _style(Color(0.1, 0.09, 0.14, 0.85), Color(1, 1, 1, 0.5)))
+	_code_edit.add_theme_stylebox_override("focus", _style(Color(0.1, 0.09, 0.14, 0.9), Color("ffd59a")))
 	_code_edit.text_changed.connect(func(_t: String) -> void: _reset_confirm())
 	row.add_child(_code_edit)
 	_new_btn = _button("Новый мир")
@@ -71,7 +82,23 @@ func _label(text: String, fs: int) -> Label:
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_constant_override("outline_size", maxi(6, fs / 6))
+	l.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.12))
 	return l
+
+
+static func _style(fill: Color, border: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = border
+	sb.set_border_width_all(4)
+	sb.set_corner_radius_all(16)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(0, 5)
+	sb.content_margin_left = 20
+	sb.content_margin_right = 20
+	return sb
 
 
 func _button(text: String) -> Button:
@@ -79,6 +106,16 @@ func _button(text: String) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(320, 90)
 	b.add_theme_font_size_override("font_size", 36)
+	b.add_theme_stylebox_override("normal", _style(Color("7a4a2a"), Color("e8b878")))
+	b.add_theme_stylebox_override("hover", _style(Color("8a5634"), Color("ffd59a")))
+	b.add_theme_stylebox_override("pressed", _style(Color("5e3820"), Color("e8b878")))
+	b.add_theme_stylebox_override("disabled", _style(Color(0.3, 0.28, 0.3, 0.8), Color(0.6, 0.6, 0.6)))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_constant_override("outline_size", 6)
+	b.add_theme_color_override("font_color", Color("fff3dc"))
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color("ffe0a0"))
+	b.add_theme_color_override("font_outline_color", Color(0.2, 0.1, 0.05))
 	return b
 
 
@@ -136,6 +173,8 @@ static func world_code(text: String) -> int:
 
 func start_world(w: WorldData, player_pos: Vector2) -> void:
 	world = w
+	var sx := (WorldGenerator.SPAWN_FROM + WorldGenerator.SPAWN_TO) / 2
+	backdrop.setup(WorldGenerator.surface_y(w, sx) * TILE, w.seed)
 	view = WorldView.new()
 	add_child(view)
 	view.setup(w)
@@ -154,6 +193,7 @@ func start_world(w: WorldData, player_pos: Vector2) -> void:
 	camera.position_smoothing_speed = 10.0
 	player.add_child(camera)
 	camera.make_current()
+	_add_lighting()
 	view.update_view(player.position, _view_size())
 	var hud := CanvasLayer.new()
 	add_child(hud)
@@ -192,6 +232,38 @@ func screen_to_cell(p: Vector2) -> Vector2i:
 	return view.cell_at(world_px)
 
 
+## Под землёй темнеет, вокруг персонажа тёплый свет.
+func _add_lighting() -> void:
+	_shade = CanvasModulate.new()
+	add_child(_shade)
+	_lamp = PointLight2D.new()
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	g.add_point(0.5, Color(1, 1, 1, 0.55))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 256
+	tex.height = 256
+	_lamp.texture = tex
+	_lamp.texture_scale = 1.3
+	_lamp.color = Color(1.0, 0.82, 0.58)
+	player.add_child(_lamp)
+	_update_lighting()
+
+
+func _update_lighting() -> void:
+	var c := camera.get_screen_center_position() if camera.is_inside_tree() else player.position
+	var depth := c.y / TILE - view.surface_row(int(c.x / TILE))
+	var dark := clampf((depth - 3.0) / 30.0, 0.0, 1.0)
+	_shade.color = Color.WHITE.lerp(Color(0.2, 0.18, 0.26), dark)
+	_lamp.energy = dark * 1.2
+	_lamp.visible = dark > 0.01
+
+
 func spawn_point() -> Vector2:
 	var x := (WorldGenerator.SPAWN_FROM + WorldGenerator.SPAWN_TO) / 2
 	var y := WorldGenerator.surface_y(world, x)
@@ -206,6 +278,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("ui_up"):
 		player.jump()
 	view.update_view(camera.get_screen_center_position(), _view_size())
+	_update_lighting()
 	_work_on_cell(delta)
 
 

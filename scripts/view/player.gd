@@ -1,7 +1,7 @@
 class_name Player
 extends CharacterBody2D
 ## Персонаж 12×28 px. Начало координат — центр тела.
-## Рисуется слоями: модель в белье, поверх футболка и штаны (см. GDD).
+## Кадры собираются кодом: модель в белье, поверх футболка и штаны (см. GDD).
 
 const W := 12
 const H := 28
@@ -14,20 +14,27 @@ const JUMP_HEIGHT := 2.25 * TILE
 const MAX_FALL := 600.0
 const JUMP_BUFFER := 0.12
 
-const SKIN := Color(0.93, 0.76, 0.6)
-const HAIR := Color(0.3, 0.2, 0.12)
-const UNDERWEAR := Color(0.92, 0.92, 0.88)
-const SHIRT := Color(0.25, 0.45, 0.75)
-const PANTS := Color(0.35, 0.28, 0.22)
-const SHOES := Color(0.2, 0.15, 0.1)
+const OUTLINE := Color("1b1420")
+
+## Кадры: 0 стоит, 1..4 шаги, 5 прыжок.
+const POSE_IDLE := 0
+const POSE_JUMP := 5
+const WALK_FRAMES := [1, 2, 3, 4]
 
 ## -1..1 от джойстика или клавиш.
 var move_input := 0.0
-var wear_shirt := true
-var wear_pants := true
+var wear_shirt := true:
+	set(v):
+		wear_shirt = v
+		_build_frames()
+var wear_pants := true:
+	set(v):
+		wear_pants = v
+		_build_frames()
 var _jump_timer := 0.0
-var _facing := 1
 var _walk_t := 0.0
+var _sprite: Sprite2D
+var _frames: Array[ImageTexture] = []
 
 
 func _init() -> void:
@@ -39,6 +46,9 @@ func _init() -> void:
 	floor_snap_length = 4.0
 	floor_constant_speed = true
 	safe_margin = 0.04
+	_sprite = Sprite2D.new()
+	add_child(_sprite)
+	_build_frames()
 
 
 func jump() -> void:
@@ -64,48 +74,155 @@ func _physics_process(delta: float) -> void:
 			velocity.y = -sqrt(2.0 * GRAVITY * JUMP_HEIGHT)
 			_jump_timer = 0.0
 	move_and_slide()
+	_animate(delta)
+
+
+func _animate(delta: float) -> void:
 	if absf(move_input) > 0.05:
-		_facing = 1 if move_input > 0 else -1
-	if is_on_floor() and absf(velocity.x) > 5.0:
-		_walk_t += delta * absf(velocity.x) / 12.0
+		_sprite.flip_h = move_input < 0
+	var pose := POSE_IDLE
+	if not is_on_floor():
+		pose = POSE_JUMP
+		_walk_t = 0.0
+	elif absf(velocity.x) > 5.0:
+		_walk_t += delta * absf(velocity.x) / 18.0
+		pose = WALK_FRAMES[int(_walk_t) % WALK_FRAMES.size()]
 	else:
 		_walk_t = 0.0
-	queue_redraw()
+	_sprite.texture = _frames[pose]
 
 
-func _draw() -> void:
-	var f := _facing
-	var step := int(round(sin(_walk_t * 2.0) * 1.5)) if _walk_t > 0.0 else 0
-	var lift_l := maxi(step, 0)
-	var lift_r := maxi(-step, 0)
-	# --- модель в белье ---
-	# ноги (y 4..14), при ходьбе по очереди приподнимаются
-	_r(-4, 4, 3, 10 - lift_l, SKIN)
-	_r(1, 4, 3, 10 - lift_r, SKIN)
-	# руки
-	_r(-6, -6, 2, 9, SKIN)
-	_r(4, -6, 2, 9, SKIN)
-	# торс
-	_r(-4, -6, 8, 10, SKIN)
-	_r(-4, 2, 8, 3, UNDERWEAR)  # бельё
-	# голова
-	_r(-4, -14, 8, 8, SKIN)
-	_r(-4, -14, 8, 2, HAIR)
-	_r(-4 if f > 0 else 2, -12, 2, 3, HAIR)
-	_r(1 if f > 0 else -2, -11, 1, 1, Color.BLACK)  # глаз
-	# --- одежда поверх ---
+# --- кадры -------------------------------------------------------------------
+# Чиби-пропорции: крупная голова, лохматые волосы, глаза в 3/4. Кадр рисуется
+# по символьным картам 14×28 (смотрит вправо), одежда перекрашивает части тела,
+# затем добавляется контур в 1 px — итог 16×30.
+
+const _HEAD := [
+	"....jjHHH.....",
+	"..jjHHHHHHh...",
+	".jHHHHHHHHHh..",
+	".HHHHjHHHHHHh.",
+	"HHHHHHHHHHHHh.",
+	"HHhHSSHHSHHHh.",
+	"HhHkSSSSSSSHh.",
+	"HhSkSWESSWESh.",
+	"HhSSSWESSWESs.",
+	".hSSSSSSSSSSs.",
+	"..hSSSSSmmSs..",
+	"...sSSSSSSs...",
+]
+const _BODY := [
+	".....sSSs.....",
+	"...kSSSSSSs...",
+	"..kSSSSSSSSs..",
+	"..SSSSSSSSSs..",
+	"..SsSSSSSSsS..",
+	"..SsSSSSSSsS..",
+	"..SsUUUUUUsS..",
+	"..ssUUUUUUss..",
+	"....UUUuUU....",
+]
+const _LEGS := {
+	"idle": [
+		"....SSs.SSs...",
+		"....SSs.SSs...",
+		"....SSs.SSs...",
+		"....SSs.SSs...",
+		"....SSs.SSs...",
+		"...BBBb.BBBb..",
+		"...bbbb.bbbb..",
+	],
+	"stride": [
+		"....SSs.SSs...",
+		"....SSs..SSs..",
+		"...SSs...SSs..",
+		"...SSs....SSs.",
+		"..SSs.....SSs.",
+		".BBBb.....BBBb",
+		".bbbb.....bbbb",
+	],
+	"pass": [
+		"....SSs.SSs...",
+		".....SSsSs....",
+		".....SSsSs....",
+		".....SSSs.....",
+		".....SSSs.....",
+		"....BBBBBb....",
+		"....bbbbbb....",
+	],
+	"jump": [
+		"....SSs.SSs...",
+		"....SSs..SSs..",
+		"...SSs....SSs.",
+		"...SSs....BBBb",
+		"..BBBb....bbbb",
+		"..bbbb........",
+		"..............",
+	],
+}
+const _PAL := {
+	"H": Color("6b3f22"), "h": Color("4a2a16"), "j": Color("94603a"),
+	"S": Color("f0bf98"), "s": Color("d39470"), "k": Color("ffdcbd"), "m": Color("b8705a"),
+	"E": Color("2a1c2e"), "W": Color("ffffff"),
+	"U": Color("e8e8ee"), "u": Color("b8b8c6"),
+	"B": Color("5a3a22"), "b": Color("3a2414"),
+}
+const _SHIRT := {"S": Color("3d6fb8"), "k": Color("5b8fd6"), "s": Color("2c4f8a")}
+const _PANTS := {"S": Color("4a4f6e"), "s": Color("343852"), "U": Color("4a4f6e"), "u": Color("343852")}
+const _BELT := Color("3a2414")
+const _BUCKLE := Color("e0b050")
+
+
+func _build_frames() -> void:
+	_frames.clear()
+	for legs in ["idle", "stride", "pass", "stride", "pass", "jump"]:
+		_frames.append(ImageTexture.create_from_image(make_frame_named(legs)))
+	if _sprite != null:
+		_sprite.texture = _frames[POSE_IDLE]
+
+
+## Для отладки и тестов: кадр по номеру позы.
+func make_frame(_step: int, jumping: bool) -> Image:
+	return make_frame_named("jump" if jumping else "idle")
+
+
+func make_frame_named(legs: String) -> Image:
+	var rows: Array = _HEAD + _BODY + _LEGS[legs]
+	var img := Image.create(16, 30, false, Image.FORMAT_RGBA8)
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in row.length():
+			var ch := row[x]
+			if ch == ".":
+				continue
+			var c: Color = _PAL[ch]
+			# футболка: торс и короткие рукава
+			if wear_shirt and y >= 13 and y <= 17 and (x >= 3 and x <= 10 or y <= 15):
+				c = _SHIRT.get(ch, c)
+			# штаны: бельё и ноги до ботинок
+			if wear_pants and y >= 18 and y <= 25 and _PANTS.has(ch) and not (y <= 19 and (x <= 3 or x >= 10)):
+				c = _PANTS[ch]
+			img.set_pixel(x + 1, y + 1, c)
 	if wear_pants:
-		_r(-4, 2, 8, 4, PANTS)
-		_r(-4, 4, 3, 8 - lift_l, PANTS)
-		_r(1, 4, 3, 8 - lift_r, PANTS)
+		for x in range(5, 11):
+			img.set_pixel(x, 19, _BELT)
+		img.set_pixel(8, 19, _BUCKLE)
 	if wear_shirt:
-		_r(-4, -6, 8, 8, SHIRT)
-		_r(-6, -6, 2, 4, SHIRT)
-		_r(4, -6, 2, 4, SHIRT)
-	# обувь
-	_r(-4, 12 - lift_l, 3, 2, SHOES)
-	_r(1, 12 - lift_r, 3, 2, SHOES)
+		img.set_pixel(7, 14, Color("2c4f8a"))  # ворот
+		img.set_pixel(8, 14, Color("2c4f8a"))
+	_outline(img)
+	return img
 
 
-func _r(x: int, y: int, w: int, h: int, c: Color) -> void:
-	draw_rect(Rect2(x, y, w, h), c)
+## Контур в 1 px вокруг непрозрачных пикселей.
+func _outline(img: Image) -> void:
+	var src := img.duplicate() as Image
+	for y in img.get_height():
+		for x in img.get_width():
+			if src.get_pixel(x, y).a > 0.0:
+				continue
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q: Vector2i = Vector2i(x, y) + d
+				if q.x >= 0 and q.y >= 0 and q.x < img.get_width() and q.y < img.get_height() and src.get_pixel(q.x, q.y).a > 0.0:
+					img.set_pixel(x, y, OUTLINE)
+					break

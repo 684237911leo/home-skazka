@@ -165,34 +165,53 @@ func _mode_rect() -> Rect2:
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
-	var panel := Color(0, 0, 0, 0.35)
-	var active := Color(1, 1, 1, 0.9)
-	# джойстик
+	# джойстик: кольцо и ручка
+	var base := _joy_origin if _joy_index >= 0 else Vector2(160, size.y - 160)
+	var knob := base
 	if _joy_index >= 0:
-		draw_circle(_joy_origin, JOY_RADIUS, panel)
-		var knob := _joy_origin + (_joy_pos - _joy_origin).limit_length(JOY_RADIUS)
-		draw_circle(knob, 36, Color(1, 1, 1, 0.6))
-	else:
-		var hint := Vector2(160, size.y - 160)
-		draw_circle(hint, JOY_RADIUS, Color(0, 0, 0, 0.2))
-		draw_circle(hint, 36, Color(1, 1, 1, 0.3))
-	# прыжок
-	var jr := _jump_rect()
-	draw_circle(jr.get_center(), JUMP_RADIUS, Color(1, 1, 1, 0.5) if _jump_index >= 0 else panel)
-	_text(font, "Прыжок", jr.get_center(), 26)
+		knob = _joy_origin + (_joy_pos - _joy_origin).limit_length(JOY_RADIUS)
+	draw_circle(base, JOY_RADIUS, Color(0.08, 0.07, 0.12, 0.35))
+	draw_arc(base, JOY_RADIUS, 0, TAU, 48, Color(1, 1, 1, 0.35), 3.0, true)
+	draw_circle(knob + Vector2(0, 4), 38, Color(0, 0, 0, 0.3))
+	draw_circle(knob, 38, Color(0.95, 0.92, 0.85, 0.85 if _joy_index >= 0 else 0.55))
+	draw_arc(knob, 38, 0, TAU, 40, Color(0.3, 0.25, 0.2, 0.6), 3.0, true)
+	# прыжок: круглая кнопка со стрелкой
+	var jc := _jump_rect().get_center()
+	var pressed := _jump_index >= 0
+	draw_circle(jc + Vector2(0, 6), JUMP_RADIUS, Color(0, 0, 0, 0.3))
+	draw_circle(jc + (Vector2(0, 4) if pressed else Vector2.ZERO), JUMP_RADIUS, Color(0.24, 0.55, 0.32, 0.9))
+	draw_arc(jc + (Vector2(0, 4) if pressed else Vector2.ZERO), JUMP_RADIUS - 2, 0, TAU, 48, Color(0.6, 0.9, 0.55, 0.9), 4.0, true)
+	var a := jc + Vector2(0, -22 + (4 if pressed else 0))
+	draw_colored_polygon(PackedVector2Array([a + Vector2(0, -22), a + Vector2(26, 6), a + Vector2(-26, 6)]), Color.WHITE)
+	draw_rect(Rect2(a + Vector2(-9, 6), Vector2(18, 22)), Color.WHITE)
+	_text(font, "Прыжок", jc + Vector2(0, 46), 20)
 	# режим
 	var mr := _mode_rect()
-	draw_rect(mr, Color(0.7, 0.35, 0.15, 0.7) if mode == Mode.DIG else Color(0.2, 0.5, 0.25, 0.7))
-	_text(font, "Копать" if mode == Mode.DIG else "Ставить", mr.get_center(), 28)
+	var dig := mode == Mode.DIG
+	_panel(mr, Color(0.55, 0.32, 0.16, 0.92) if dig else Color(0.22, 0.48, 0.3, 0.92), Color(1, 0.85, 0.6) if dig else Color(0.7, 1, 0.7))
+	_text(font, "Копать" if dig else "Ставить", mr.get_center(), 30)
 	# блоки
 	for i in PLACEABLE.size():
 		var r := _block_rect(i)
-		draw_rect(r, panel)
-		draw_texture_rect(PixelArt.block_texture(PLACEABLE[i]), r.grow(-18), false)
-		if mode == Mode.PLACE and selected_block == PLACEABLE[i]:
-			draw_rect(r, active, false, 4.0)
+		var sel: bool = mode == Mode.PLACE and selected_block == PLACEABLE[i]
+		_panel(r, Color(0.1, 0.09, 0.14, 0.75), Color(1, 0.9, 0.5) if sel else Color(1, 1, 1, 0.35), 5.0 if sel else 2.0)
+		draw_texture_rect(PixelArt.block_texture(PLACEABLE[i]), r.grow(-20), false)
+
+
+func _panel(r: Rect2, fill: Color, border: Color, bw := 3.0) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = border
+	sb.set_border_width_all(int(bw))
+	sb.set_corner_radius_all(14)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 4
+	sb.shadow_offset = Vector2(0, 4)
+	draw_style_box(sb, r)
 
 
 func _text(font: Font, s: String, center: Vector2, fs: int) -> void:
 	var sz := font.get_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-	draw_string(font, center + Vector2(-sz.x / 2, sz.y / 4), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	var p := center + Vector2(-sz.x / 2, sz.y / 4)
+	draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0.1, 0.07, 0.1, 0.8))
+	draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
