@@ -2,7 +2,8 @@ class_name Blocks
 extends RefCounted
 ## Типы блоков и их свойства. Только данные, без отрисовки.
 
-enum Id { AIR, GRASS, DIRT, STONE, COAL, IRON, WOOD, LEAVES, BEDROCK }
+## Новые блоки только в конец: номера записаны в сохранениях.
+enum Id { AIR, GRASS, DIRT, STONE, COAL, IRON, WOOD, LEAVES, BEDROCK, PLANKS }
 
 ## Время копания в секундах. Отрицательное = не копается.
 const DIG_TIME := {
@@ -15,6 +16,7 @@ const DIG_TIME := {
 	Id.WOOD: 0.8,
 	Id.LEAVES: 0.2,
 	Id.BEDROCK: -1.0,
+	Id.PLANKS: 0.6,
 }
 
 
