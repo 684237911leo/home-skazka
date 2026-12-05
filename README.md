@@ -25,3 +25,11 @@ godot --headless --path . -s tests/run_tests.gd
 ```sh
 godot --headless --path . -s tools/preview_world.gd -- <код мира> world.png
 ```
+
+## Снимок экрана игры
+
+Нужен дисплей; на сервере через `xvfb-run`:
+
+```sh
+xvfb-run -a godot --path . --rendering-method gl_compatibility -s tools/screenshot.gd -- shot.png 3
+```

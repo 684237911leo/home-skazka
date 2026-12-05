@@ -1,0 +1,290 @@
+{
+ "note": "земля — нижняя строка картинки; спрайты шириной 32/48 ставятся по центру клетки (для 48: клетка — x 16..31)",
+ "items": {
+  "small/grass_1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_1_sway1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_1_sway2": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_2": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_2_sway1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_2_sway2": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_3": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_3_sway1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_3_sway2": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_4": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_4_sway1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_4_sway2": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_5": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_5_sway1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_5_sway2": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_6": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_6_sway1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/grass_6_sway2": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/flower_red": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/flower_red_sway1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/flower_red_sway2": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/flower_yellow": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/flower_yellow_sway1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/flower_yellow_sway2": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/flower_purple": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/flower_purple_sway1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/flower_purple_sway2": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/flower_white": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/flower_white_sway1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/flower_white_sway2": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/mushroom_red": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/mushroom_brown": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/mushroom_red_group": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/mushroom_brown_group": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/bush_small": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/bush_wide": {
+   "size": [
+    32,
+    16
+   ]
+  },
+  "small/berry_bush_empty": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "small/berry_bush_full": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "trees/oak_stump": {
+   "size": [
+    48,
+    16
+   ],
+   "anchor_cell_x": 16
+  },
+  "trees/apple_stump": {
+   "size": [
+    48,
+    16
+   ],
+   "anchor_cell_x": 16
+  },
+  "trees/pine_stump": {
+   "size": [
+    48,
+    16
+   ],
+   "anchor_cell_x": 16
+  },
+  "trees/oak_sapling_1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "trees/oak_sapling_2": {
+   "size": [
+    16,
+    32
+   ]
+  },
+  "trees/pine_sapling_1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "trees/pine_sapling_2": {
+   "size": [
+    16,
+    32
+   ]
+  },
+  "trees/apple_sapling_1": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "trees/apple_sapling_2": {
+   "size": [
+    16,
+    32
+   ]
+  }
+ }
+}

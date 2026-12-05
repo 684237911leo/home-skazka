@@ -1,0 +1,49 @@
+{
+ "note": "стадии 1–4, земля — нижняя строка; иконки 16×16",
+ "crops": {
+  "wheat": [
+   "wheat_1.png",
+   "wheat_2.png",
+   "wheat_3.png",
+   "wheat_4.png"
+  ],
+  "potato": [
+   "potato_1.png",
+   "potato_2.png",
+   "potato_3.png",
+   "potato_4.png"
+  ],
+  "carrot": [
+   "carrot_1.png",
+   "carrot_2.png",
+   "carrot_3.png",
+   "carrot_4.png"
+  ],
+  "pumpkin": [
+   "pumpkin_1.png",
+   "pumpkin_2.png",
+   "pumpkin_3.png",
+   "pumpkin_4.png"
+  ],
+  "flax": [
+   "flax_1.png",
+   "flax_2.png",
+   "flax_3.png",
+   "flax_4.png"
+  ]
+ },
+ "icons": [
+  "apple.png",
+  "berries.png",
+  "potato.png",
+  "carrot.png",
+  "pumpkin.png",
+  "wheat.png",
+  "flax_fiber.png",
+  "seeds_wheat.png",
+  "seeds_pumpkin.png",
+  "seeds_flax.png",
+  "acorn.png",
+  "pinecone.png"
+ ]
+}
