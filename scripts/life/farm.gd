@@ -29,7 +29,7 @@ static func _wear(bp: Inventory, slot: int) -> void:
 
 ## Вскопать мотыгой: GRASS или DIRT становится FARMLAND. c — клетка почвы.
 func till(w: WorldData, c: Vector2i, bp: Inventory, slot: int, skills: Skills = null) -> bool:
-	var s = bp.slots[slot] if slot >= 0 else null
+	var s = bp.get_slot(slot)
 	if s == null or Items.tool_type(s.id) != &"hoe":
 		return false
 	var b := w.get_block(c)
@@ -46,7 +46,7 @@ func till(w: WorldData, c: Vector2i, bp: Inventory, slot: int, skills: Skills = 
 
 ## Посадить семя из слота в клетку воздуха c над подходящей почвой.
 func plant(w: WorldData, c: Vector2i, bp: Inventory, slot: int, skills: Skills = null) -> bool:
-	var s = bp.slots[slot] if slot >= 0 else null
+	var s = bp.get_slot(slot)
 	if s == null:
 		return false
 	var type := Plants.by_seed(s.id)
@@ -78,7 +78,7 @@ func water(c: Vector2i) -> bool:
 
 func fertilize(c: Vector2i, bp: Inventory, slot: int) -> bool:
 	var p := plant_at(c)
-	var s = bp.slots[slot] if slot >= 0 else null
+	var s = bp.get_slot(slot)
 	if p.is_empty() or p.fert or s == null or s.id != &"compost" or is_mature(p):
 		return false
 	_take_one(bp, slot)

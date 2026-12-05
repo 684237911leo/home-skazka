@@ -92,3 +92,16 @@ func test_items_save_v1_still_loads() -> String:
 	if r.objects.objects.size() != 1:
 		return "кровать не загрузилась"
 	return ""
+
+
+func test_garbage_types_do_not_crash() -> String:
+	var r := LifeSave.from_data({version = "1", vitals = {food = null, sleep = "x", bed = {}},
+		skills = {levels = {"mining": [3]}, xp = "no", perks = 5, pending = [["mining", null], "x"]},
+		farm = [[null, 1, "wheat", 1, 0, false, false, false], [1, 2, "wheat", {}, "w", 1, null, false]]})
+	if r.is_empty():
+		return "упало"
+	if r.vitals.food != Needs.MAX or r.skills.level(&"mining") != 1:
+		return "умолчания не подставлены"
+	if r.farm.plants.size() != 1 or r.farm.plant_at(Vector2i(1, 2)).growth != 0.0:
+		return "растения %s" % str(r.farm.plants)
+	return ""

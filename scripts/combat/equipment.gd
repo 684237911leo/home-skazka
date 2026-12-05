@@ -37,7 +37,7 @@ static func part_of(id: StringName) -> StringName:
 
 ## Надеть вещь из слота рюкзака; снятая вещь встаёт на её место.
 func equip(bp: Inventory, slot: int) -> bool:
-	var s = bp.slots[slot]
+	var s = bp.get_slot(slot)
 	if s == null:
 		return false
 	match layer_of(s.id):

@@ -41,8 +41,10 @@ static func dig_time(block: int, stack: Variant, skills: Skills = null) -> float
 ## skills и rng (необязательны): опыт, доп. добыча, двойная руда, шанс не износить.
 ## {ok, drop, extra, broke}. ok=false — копать нельзя или добыча не влезла.
 static func dig(backpack: Inventory, slot: int, block: int, skills: Skills = null, rng: RandomNumberGenerator = null) -> Dictionary:
-	var stack = backpack.slots[slot] if slot >= 0 else null
 	var res := {ok = false, drop = &"", extra = [], broke = false}
+	if slot >= backpack.size():
+		return res
+	var stack = backpack.get_slot(slot)
 	if dig_time(block, stack) < 0.0:
 		return res
 	var drop := Mining.drop(block)
@@ -72,7 +74,7 @@ static func dig(backpack: Inventory, slot: int, block: int, skills: Skills = nul
 
 ## Износ оружия или брони (для боя в 1.4). true — вещь сломалась.
 static func wear(inv: Inventory, slot: int, amount: int = 1) -> bool:
-	var s = inv.slots[slot]
+	var s = inv.get_slot(slot)
 	if s == null or s.dur < 0:
 		return false
 	s.dur -= amount
@@ -102,7 +104,7 @@ static func repair_cost(stack: Variant) -> Dictionary:
 
 ## Чинит вещь в слоте рюкзака на станке, который её делает.
 static func repair(backpack: Inventory, slot: int, objects: WorldObjects, station_id: int) -> bool:
-	var stack = backpack.slots[slot]
+	var stack = backpack.get_slot(slot)
 	var cost := repair_cost(stack)
 	if cost.is_empty():
 		return false
