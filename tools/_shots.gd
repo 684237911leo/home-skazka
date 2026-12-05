@@ -13,13 +13,14 @@ func _initialize() -> void:
 	m.view.flush_trees()
 	await create_timer(1.2).timeout
 	root.get_texture().get_image().save_png("/tmp/s_surface.png")
-	m.player.move_input = 1.0
-	await create_timer(0.6).timeout
+	Input.action_press("ui_right")
+	await create_timer(0.35).timeout
+	print("run: vx=", m.player.velocity.x, " anim=", m.player._sprite.animation)
 	root.get_texture().get_image().save_png("/tmp/s_run.png")
 	m.player.jump()
 	await create_timer(0.12).timeout
 	root.get_texture().get_image().save_png("/tmp/s_jump.png")
-	m.player.move_input = 0.0
+	Input.action_release("ui_right")
 	await create_timer(1.0).timeout
 	var w: WorldData = m.world
 	var tx := -1

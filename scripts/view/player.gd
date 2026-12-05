@@ -16,12 +16,15 @@ const MAX_FALL := 600.0
 const JUMP_BUFFER := 0.12
 
 ## Анимации героя — полосы кадров assets/sprites/hero/hero_<имя>.png
-## (рисуются скриптом tools/art/hero_v2.py). Кадр 32×48, ноги на нижней строке;
-## у копания кадр 48×56 (место под кирку), у стройки 48×48 (рука вперёд), герой сдвинут на 8 вправо.
+## (рисуются скриптом tools/art/hero_v3.py по скелету). Кадр 32×48, ноги на нижней
+## строке; у копания кадр 48×56 (место под кирку), у стройки 48×48 (рука вперёд).
+## Стоит — лицом к игроку (idle), всё движение и действия — в профиль вправо,
+## влево — отражением. Между видами — кадр поворота в 3/4 (turn).
 const HERO_DIR := "res://assets/sprites/hero/"
 ## имя: [ширина кадра, высота, кадров в секунду, по кругу]
 const ANIMS := {
 	"idle": [32, 48, 6.0, true],
+	"turn": [32, 48, 16.0, false],
 	"walk": [32, 48, 11.0, true],
 	"run": [32, 48, 13.0, true],
 	"jump": [32, 48, 14.0, false],
@@ -40,6 +43,11 @@ var working := false
 var _jump_timer := 0.0
 var _sprite: AnimatedSprite2D
 var _was_on_floor := true
+## Вид: false — лицом к игроку, true — в профиль.
+var _side := false
+## Сколько ещё держать кадр поворота.
+var _turn_t := 0.0
+const TURN_TIME := 0.07
 ## Короткие анимации (приземление, стройка) доигрывают до конца.
 var _oneshot := ""
 
@@ -82,7 +90,7 @@ static func _frame_duration(name: String, i: int) -> float:
 	if name == "mine" and i == 4:
 		return 2.0
 	if name == "idle":
-		return [5.0, 3.0, 5.0, 1.0][i]
+		return [2.0, 1.0, 1.0, 1.0, 0.6, 1.0, 1.0, 1.0][i]
 	return 1.0
 
 
@@ -148,7 +156,7 @@ func _set_flip(left: bool) -> void:
 	_sprite.flip_h = left
 
 
-func _animate(_delta: float) -> void:
+func _animate(delta: float) -> void:
 	if absf(move_input) > 0.05:
 		_set_flip(move_input < 0)
 	var on_floor := is_on_floor()
@@ -156,6 +164,16 @@ func _animate(_delta: float) -> void:
 		_oneshot = "land"
 		_sprite.stop()
 	_was_on_floor = on_floor
+	# в профиль — когда движется, в воздухе или работает; стоит — лицом к игроку
+	var want_side := not on_floor or absf(velocity.x) > 5.0 or working or _oneshot != ""
+	if want_side != _side:
+		_side = want_side
+		_turn_t = TURN_TIME
+	if _turn_t > 0.0 and on_floor:
+		_turn_t -= delta
+		_play("turn")
+		return
+	_sprite.speed_scale = 1.0
 	if not on_floor:
 		_oneshot = ""
 		if velocity.y < -60.0:
@@ -169,7 +187,11 @@ func _animate(_delta: float) -> void:
 		return
 	if absf(velocity.x) > 5.0:
 		_oneshot = ""
-		_play("run" if absf(velocity.x) > RUN_FROM else "walk")
+		var running := absf(velocity.x) > RUN_FROM
+		_play("run" if running else "walk")
+		if not running:
+			# шаг быстрее при большей скорости, чтобы стопа меньше скользила
+			_sprite.speed_scale = clampf(absf(velocity.x) / 60.0, 0.6, 1.3)
 	elif working:
 		_oneshot = ""
 		_play("mine")

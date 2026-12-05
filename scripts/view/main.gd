@@ -253,7 +253,7 @@ func _add_portrait(hud: CanvasLayer, seed: int) -> void:
 	frame.add_theme_stylebox_override("panel", sb)
 	row.add_child(frame)
 	var face := TextureRect.new()
-	var head := Player.frame_image(0).get_region(Rect2i(5, 1, 22, 20))
+	var head := Player.frame_image(0).get_region(Rect2i(6, 1, 20, 20))
 	head.resize(head.get_width() * 4, head.get_height() * 4, Image.INTERPOLATE_NEAREST)
 	face.texture = ImageTexture.create_from_image(head)
 	frame.add_child(face)
