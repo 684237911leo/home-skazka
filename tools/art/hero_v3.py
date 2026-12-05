@@ -230,6 +230,7 @@ def solve(p):
         ankle = add(knee, dirv(h - k), SHIN)
         j["hip" + side], j["knee" + side], j["ankle" + side] = hip, knee, ankle
         j["kflex" + side] = k
+        j["thigh" + side] = h
         s = (sh[0] - (0.0 if side == "N" else 1.0), sh[1])
         arm = p.armN if side == "N" else p.armF
         if arm[0] == "ik":
@@ -241,6 +242,7 @@ def solve(p):
         hand = add(wrist, dirv(a + e), HAND)
         j["sh" + side], j["elbow" + side], j["wrist" + side], j["hand" + side] = s, elbow, wrist, hand
         j["eflex" + side] = e
+        j["upper" + side] = a
     return j
 
 
@@ -363,7 +365,7 @@ def render_side(p, size=(32, 48), off=(0, 0)):
     # голова
     hx = int(round(neck[0] - SIDE_NECK_X - 0.5))
     hy = int(round(neck[1] - 0.5)) - len(HEAD_SIDE)
-    put_map(q, HEAD_SIDE, hx, hy)
+    put_map(q, HEAD_SIDE, hx, hy, skip_rows=range(max(0, p.hair)))
     if p.hair:
         put_map(q, HEAD_SIDE[:7], hx, hy + p.hair)
     if p.blink:
@@ -395,9 +397,10 @@ def render_side(p, size=(32, 48), off=(0, 0)):
 
 
 # --- фронт ----------------------------------------------------------------------------
-def render_front(chest=0, head=0, hair=0, blink=False, arm_sway=0.0):
+def render_front(chest=0, head=0, hair=0, blink=0, arm_sway=0.0, look=0, side_head=False):
     """Стойка лицом к игроку. chest — подъём груди и плеч (−1 вверх), head — голова
-    с задержкой, hair — волосы ещё позже."""
+    с задержкой, hair — волосы ещё позже. side_head — голова уже в профиль (поворот:
+    голова ведёт, тело догоняет)."""
     W, H = 32, 48
     g = Grid(W, H)
     # ноги прямо, носки к зрителю
@@ -428,32 +431,48 @@ def render_front(chest=0, head=0, hair=0, blink=False, arm_sway=0.0):
         layer_onto(g, q)
     # голова
     q = Grid(W, H)
+    if side_head:
+        # шея профильной головы (SIDE_NECK_X) над серединой торса, низ головы там же,
+        # где у фронтальной
+        put_map(q, HEAD_SIDE, int(round(16.0 - SIDE_NECK_X - 0.5)), 22 - len(HEAD_SIDE) + head)
+        layer_onto(g, q, inner=False)
+        outer_outline(g)
+        return g
     hy = 1 + head
-    put_map(q, HEAD_FRONT, 6, hy)
+    # hair > 0: волосы осели — верхние строки макушки не рисуем, их место займёт сдвиг вниз
+    put_map(q, HEAD_FRONT, 6, hy, skip_rows=range(max(0, hair)))
     for (x, y), ch in HEAD_FRONT_PATCH.items():
-        q.set(6 + x, hy + y, ch)
+        if y >= max(0, hair):
+            q.set(6 + x, hy + y, ch)
     if hair:
         put_map(q, HEAD_FRONT[:8], 6, hy + hair)
         for (x, y), ch in HEAD_FRONT_PATCH.items():
             if y < 8:
                 q.set(6 + x, hy + hair + y, ch)
-    if blink:
+    if look:
+        # взгляд вбок перед поворотом: зрачки на 1 px по направлению
         for c0, c1 in FRONT_EYES:
             for r_ in FRONT_EYE_ROWS:
+                row = [q.get(6 + c, hy + r_) for c in (c0, c1)]
                 q.set(6 + c0, hy + r_, "S")
                 q.set(6 + c1, hy + r_, "S")
-            q.set(6 + c0, hy + FRONT_EYE_ROWS[1], "E")
-            q.set(6 + c1, hy + FRONT_EYE_ROWS[1], "E")
+                q.set(6 + c0 + look, hy + r_, row[0])
+                q.set(6 + c1 + look, hy + r_, row[1])
+    if blink:
+        # 1 — веко наполовину, 2 — глаз закрыт
+        for c0, c1 in FRONT_EYES:
+            for c in (c0, c1):
+                if blink == 1:
+                    q.set(6 + c, hy + FRONT_EYE_ROWS[0], "S")
+                    q.set(6 + c, hy + FRONT_EYE_ROWS[1], "E")
+                    q.set(6 + c, hy + FRONT_EYE_ROWS[2], "E")
+                else:
+                    for r_ in FRONT_EYE_ROWS:
+                        q.set(6 + c, hy + r_, "S")
+                    q.set(6 + c, hy + FRONT_EYE_ROWS[1], "E")
     layer_onto(g, q, inner=False)
     outer_outline(g)
     return g
-
-
-def render_turn():
-    """Поворот: один кадр 3/4 (голова и торс из v2, ноги фронтом)."""
-    pose = {"bob": 0, "legN": ((1, 41.5),), "legF": ((0, 41.5),),
-            "armN": (None, (0.0, 7.5)), "armF": (None, (0.0, 7.5))}
-    return v2.frame(pose)
 
 
 # --- позы -----------------------------------------------------------------------------
@@ -567,37 +586,268 @@ def poses():
     return P
 
 
-POSES = poses()
-# стойка фронтом: 8 кадров дыхания, голова с задержкой в кадр, волосы ещё позже, одно моргание
-IDLE = [
-    dict(chest=0, head=0, hair=0),
-    dict(chest=0, head=0, hair=0),
-    dict(chest=-1, head=0, hair=0),
-    dict(chest=-1, head=-1, hair=1),
-    dict(chest=-1, head=-1, hair=0, blink=True),
-    dict(chest=-1, head=-1, hair=0),
-    dict(chest=0, head=-1, hair=0),
-    dict(chest=0, head=0, hair=-1),
-]
+KEYS = poses()   # ключевые позы v3 — опорные для промежуточных кадров
+
+
+# --- промежуточные кадры: интерполяция поз скелета ------------------------------------
+def ease(t):
+    """Плавный вход и выход (на остановках и разворотах)."""
+    return t * t * (3 - 2 * t)
+
+
+def limb_angles(p, side, kind):
+    j = solve(p)
+    if kind == "leg":
+        return j["thigh" + side], j["kflex" + side]
+    return j["upper" + side], j["eflex" + side]
+
+
+def lerp_limb(p0, p1, side, kind, t):
+    a = getattr(p0, kind + side)
+    b = getattr(p1, kind + side)
+    if a[0] == "ik" and b[0] == "ik":
+        if kind == "arm":
+            # кисть идёт по дуге вокруг плеча (угол и вынос), а не по хорде через плечо
+            a0, a1 = math.atan2(a[1], a[2]), math.atan2(b[1], b[2])
+            da = (a1 - a0 + math.pi) % (2 * math.pi) - math.pi
+            r = math.hypot(a[1], a[2]) + (math.hypot(b[1], b[2]) - math.hypot(a[1], a[2])) * t
+            ang = a0 + da * t
+            return ("ik", r * math.sin(ang), r * math.cos(ang))
+        return ("ik", a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+    x0, y0 = limb_angles(p0, side, kind)
+    x1, y1 = limb_angles(p1, side, kind)
+    return ("fk", x0 + (x1 - x0) * t, max(0.0, y0 + (y1 - y0) * t))
+
+
+def lerp_pose(p0, p1, t):
+    """Поза между двумя ключами: корень и наклон — линейно, суставы — по углам,
+    опорные стопы — по точке на земле (IK). Дискретное (кирка, моргание) — от ближнего ключа."""
+    near = p0 if t < 0.5 else p1
+    q = Pose()
+    q.root = (p0.root[0] + (p1.root[0] - p0.root[0]) * t, p0.root[1] + (p1.root[1] - p0.root[1]) * t)
+    q.lean = p0.lean + (p1.lean - p0.lean) * t
+    for side in ("N", "F"):
+        setattr(q, "leg" + side, lerp_limb(p0, p1, side, "leg", t))
+        setattr(q, "arm" + side, lerp_limb(p0, p1, side, "arm", t))
+    q.stance = tuple(x for x in p0.stance if x in p1.stance)
+    for k in ("hair", "tool", "smear", "blink", "toeN", "toeF", "tool_front", "behind", "fist"):
+        setattr(q, k, getattr(near, k))
+    return q
+
+
+def timeline(keys, marks):
+    """marks — позиции на шкале ключей: 2 — ключ 2, 2.5 — середина между 2 и 3 (с easing)."""
+    out = []
+    for m in marks:
+        i = int(math.floor(m))
+        t = m - i
+        if t < 1e-6:
+            out.append(keys[i])
+        else:
+            out.append(lerp_pose(keys[i], keys[(i + 1) % len(keys)], ease(t)))
+    return out
+
+
+def lag_hair(frames, lag=2, squash=True):
+    """Волосы отстают от тела на lag кадров: тело пошло вниз — волосы ещё выше.
+    squash=False — только «тянутся» вверх при опускании, без сплющивания при подъёме
+    (в коротком цикле шага растяжение → норма → сплющивание мигает контуром)."""
+    ys = [f.root[1] for f in frames]
+    n = len(frames)
+    for i, f in enumerate(frames):
+        d = ys[(i - lag) % n] - ys[i]
+        f.hair = max(-1, min(1 if squash else 0, int(round(d))))
+    return frames
+
+
+# подпрыгивание корня по шагу: contact, down, down, passing, up, up. Каждый уровень либо
+# держится 2 кадра, либо лежит между соседними (монотонно) — иначе голова мигает на 1 px.
+WALK_BOB = [0, 1, 1, 0, -1, -1]
+RUN_BOB = [0, 1, 1, 0, -1]
+
+
+def gait(n, kind):
+    """Цикл ходьбы или бега из n кадров: фаза ноги задаёт точку стопы, опорная стопа
+    едет назад равномерно (по земле не скользит), переносимая — по дуге; корень и руки
+    — по таблицам ключей contact/down/passing/up, между ключами плавно."""
+    frames = []
+    for i in range(n):
+        phi = i / n
+        legs = {}
+        stance = []
+        for side, off in (("N", 0.0), ("F", 0.5)):
+            f = (phi + off) % 1.0
+            if kind == "walk":
+                if f < 0.5:
+                    x, y = 4.0 - 16.0 * f, GROUND_ANKLE
+                else:
+                    u = (f - 0.5) / 0.5
+                    x, y = -4.0 + 8.0 * ease(u), GROUND_ANKLE - 3.0 * math.sin(math.pi * u)
+            else:
+                if f < 0.4:
+                    x, y = 3.0 - 17.5 * f, GROUND_ANKLE
+                else:
+                    u = (f - 0.4) / 0.6
+                    x, y = -4.0 + 7.0 * ease(u), GROUND_ANKLE - 5.0 * math.sin(math.pi * u) ** 0.8
+            legs[side] = (x, y)
+        # корень: по шагу (полцикла) contact 0, down +1, passing 0, up −1
+        v = (phi % 0.5) / 0.5
+        if kind == "walk":
+            ry = WALK_BOB[int(v * 6 + 1e-6) % 6]
+            lean = 0
+            amp, flex = 22.0, 12.0
+        else:
+            ry = RUN_BOB[int(v * 5 + 1e-6) % 5]
+            lean = 12
+            amp, flex = 50.0, 95.0
+        root = (ROOT_X, ROOT_Y + ry)
+        hip_y = root[1]
+        for side in ("N", "F"):
+            x, y = legs[side]
+            hipx = root[0] - (0.0 if side == "N" else 1.0)
+            d = math.hypot(x + (root[0] - hipx), y - hip_y)
+            if abs(y - GROUND_ANKLE) < 1e-6 and d <= THIGH + SHIN - 0.02:
+                stance.append(side)
+        aN = -amp * math.cos(2 * math.pi * phi)
+        if kind == "walk":
+            armN = ("fk", aN, flex + max(0.0, aN) * 0.5)
+            armF = ("fk", -aN, flex + max(0.0, -aN) * 0.5)
+        else:
+            armN = ("fk", aN, flex)
+            armF = ("fk", -aN, flex)
+        p = Pose(root=(0, ry), lean=lean,
+                 legN=("ik", legs["N"][0], legs["N"][1]), legF=("ik", legs["F"][0], legs["F"][1]),
+                 armN=armN, armF=armF, stance=tuple(stance),
+                 toeN="N" not in stance and legs["N"][1] < GROUND_ANKLE - 0.3,
+                 toeF="F" not in stance and legs["F"][1] < GROUND_ANKLE - 0.3)
+        frames.append(p)
+    return lag_hair(frames, 1)
+
+
+def anim_poses():
+    K = KEYS
+    A = {}
+    A["walk"] = gait(12, "walk")
+    A["run"] = gait(10, "run")
+    # прыжок: присед (антиципация), глубже, толчок, взлёт, вершина
+    A["jump"] = lag_hair([
+        lerp_pose(K["land"][1], K["jump"][0], 0.5), K["jump"][0], K["jump"][1],
+        lerp_pose(K["jump"][1], K["jump"][2], 0.6), K["jump"][2]], 1)
+    for f in A["jump"][2:]:
+        f.hair = 1
+    # падение: руки и ноги машут по кругу — у каждой конечности своя фаза (сдвиг на
+    # четверть цикла), поэтому 4 кадра разные и нет «туда-обратно» одной позой
+    f0, f1 = K["fall"]
+    A["fall"] = []
+    for k in range(4):
+        th = k * math.pi / 2
+        q = lerp_pose(f0, f1, (1 - math.cos(th)) / 2)
+        for side, kind, ph in (("N", "arm", 0.0), ("F", "arm", 0.5), ("N", "leg", 1.0), ("F", "leg", 1.5)):
+            t = (1 - math.cos(th - ph * math.pi / 2)) / 2
+            setattr(q, kind + side, lerp_limb(f0, f1, side, kind, t))
+        q.hair = -1
+        A["fall"].append(q)
+    # приземление: сразу удар (присед), затем плавно выпрямляется до стойки
+    stand = Pose(legN=("ik", 1.0, GROUND_ANKLE), legF=("ik", -1.0, GROUND_ANKLE),
+                 armN=("fk", 5, 15), armF=("fk", -5, 15), stance=("N", "F"))
+    l0, l1 = K["land"]
+    A["land"] = [l0, lerp_pose(l0, l1, 0.5), l1, stand]
+    # копание: готов, подъём, замах (держит), взмах со следом, удар 2 кадра, отдача, возврат
+    m = K["mine"]
+    A["mine"] = timeline(m, [0, 0.5, 1, 1.3, 1.75, 2, 3, 4, 4.5, 5])
+    # подъём: руки перед собой вверх, кирка торчит вверх-вперёд и видна (не за спиной)
+    up = A["mine"][1]
+    up.tool, up.behind, up.tool_front, up.hair = ("up_fwd", "N"), False, False, 0
+    up.armN, up.armF = ("ik", 7.5, 1.0), ("ik", 6.0, 2.5)
+    # стройка: рука тянется вперёд, ставит блок, возвращается
+    A["build"] = timeline(K["build"], [0, 0.5, 1, 2, 2.5, 3])
+    return A
+
+
+POSES = anim_poses()
+
+# стойка фронтом: 12 кадров дыхания (грудь и плечи на 1 px), голова отстаёт на кадр,
+# волосы ещё на кадр; моргание 2 кадра (полузакрыт, закрыт) раз в цикл
+_CHEST = [0, 0, 0, -1, -1, -1, -1, -1, -1, 0, 0, 0]
+IDLE = []
+for _i in range(12):
+    _head = _CHEST[(_i - 1) % 12]
+    _hair_top = _CHEST[(_i - 2) % 12]
+    IDLE.append(dict(chest=_CHEST[_i], head=_head, hair=_hair_top - _head,
+                     blink={7: 1, 8: 2}.get(_i, 0),
+                     arm_sway=round(6.0 * math.sin(2 * math.pi * (_i - 1) / 12), 2)))
+
 ORDER = ["idle", "turn", "walk", "run", "jump", "fall", "land", "mine", "build"]
 BIG = {"mine": ((48, 56), (8, 8)), "build": ((48, 48), (8, 0))}
-FPS = {"idle": 6, "turn": 16, "walk": 11, "run": 13, "jump": 12, "fall": 8, "land": 14,
-       "mine": 15, "build": 12}
+FPS = {"idle": 8, "turn": 18, "walk": 14, "run": 16, "jump": 12, "fall": 10, "land": 14,
+       "mine": 12, "build": 10}
 LOG = []
+JITTER = []
+
+
+def render_turn_frames():
+    """Поворот фронт → профиль: взгляд вбок, голова уже в профиль (тело ещё фронтом),
+    всё тело в профиль. Обратный поворот — те же кадры задом наперёд."""
+    side = Pose(legN=("ik", 1.0, GROUND_ANKLE), legF=("ik", -1.0, GROUND_ANKLE),
+                armN=("fk", 5, 15), armF=("fk", -5, 15), stance=("N", "F"))
+    return [render_front(look=1), render_front(side_head=True), render_side(side)[0]]
+
+
+def outline_mask(img):
+    px = img.load()
+    keys = {tuple(int(PAL[k].lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) for k in "12345"}
+    return {(x, y) for y in range(img.height) for x in range(img.width)
+            if px[x, y][3] and px[x, y][:3] in keys}
+
+
+LOOP = {"idle", "walk", "run", "fall", "mine"}
+# порог мигания контура: доля пикселей контура кадра, которые за 3 кадра подряд
+# есть — нет — есть. Настоящее движение (волосы отстают, рука проходит мимо тела) даёт
+# до ~10 %, шум округления — больше. Поворот — смена вида, его не меряем.
+FLICK_MAX = 0.15
+
+
+def jitter(name, frames):
+    """Дрожание: сколько пикселей меняется между соседними кадрами и сколько пикселей
+    контура мигают (есть — нет — есть) за 3 кадра подряд. Для зацикленных анимаций
+    считается и стык конец → начало. Ошибки: два одинаковых кадра подряд (вместо
+    промежуточного — копия), мигание выше порога."""
+    n = len(frames)
+    loop = name in LOOP
+    masks = [outline_mask(f) for f in frames]
+    changed, flick, errs = [], [], []
+    for i in range(n if loop else n - 1):
+        a, b = frames[i].load(), frames[(i + 1) % n].load()
+        w, h = frames[i].size
+        c = sum(1 for y in range(h) for x in range(w) if a[x, y] != b[x, y])
+        changed.append(c)
+        if c == 0:
+            errs.append(f"кадры {i} и {(i + 1) % n} одинаковые")
+    for i in range(n if loop else n - 2):
+        m0, m1, m2 = masks[i], masks[(i + 1) % n], masks[(i + 2) % n]
+        f = len((m0 & m2) - m1)
+        flick.append(f)
+        if name != "turn" and f > FLICK_MAX * len(m1 | m0):
+            errs.append(f"мигание {f} px в кадре {(i + 1) % n}")
+    JITTER.append((name, changed, flick, errs))
+    return changed, flick
 
 
 def render_anim(name, pal=PAL):
     if name == "idle":
-        return [to_image(render_front(**f), pal) for f in IDLE]
-    if name == "turn":
-        return [to_image(render_turn(), pal)]
-    size, off = BIG.get(name, ((32, 48), (0, 0)))
-    out = []
-    for i, p in enumerate(POSES[name]):
-        j0 = solve(p)
-        LOG.append(f"{name}[{i}]: " + check(name, i, p, j0))
-        g, _ = render_side(p, size, off)
-        out.append(to_image(g, pal))
+        out = [to_image(render_front(**f), pal) for f in IDLE]
+    elif name == "turn":
+        out = [to_image(g, pal) for g in render_turn_frames()]
+    else:
+        size, off = BIG.get(name, ((32, 48), (0, 0)))
+        out = []
+        for i, p in enumerate(POSES[name]):
+            j0 = solve(p)
+            LOG.append(f"{name}[{i}]: " + check(name, i, p, j0))
+            g, _ = render_side(p, size, off)
+            out.append(to_image(g, pal))
+    if pal is PAL:
+        jitter(name, out)
     return out
 
 
@@ -617,6 +867,13 @@ def main():
     os.makedirs("/tmp/hero_v3", exist_ok=True)
     with open("/tmp/hero_v3/check.log", "w") as f:
         f.write("\n".join(LOG) + "\n")
+    with open("/tmp/hero_v3/jitter.log", "w") as f:
+        for name, changed, flick, errs in JITTER:
+            f.write(f"{name}: смена px {changed}; мигание контура {flick}; "
+                    f"{'; '.join(errs) or 'ok'}\n")
+    bad = [f"{n}: {'; '.join(e)}" for n, _, _, e in JITTER if e]
+    if bad:
+        sys.exit("дрожание: " + " | ".join(bad))
     print("ok, кадров проверено:", len(LOG))
 
 

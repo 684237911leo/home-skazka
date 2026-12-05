@@ -19,19 +19,19 @@ const JUMP_BUFFER := 0.12
 ## (рисуются скриптом tools/art/hero_v3.py по скелету). Кадр 32×48, ноги на нижней
 ## строке; у копания кадр 48×56 (место под кирку), у стройки 48×48 (рука вперёд).
 ## Стоит — лицом к игроку (idle), всё движение и действия — в профиль вправо,
-## влево — отражением. Между видами — кадр поворота в 3/4 (turn).
+## влево — отражением. Между видами — 3 кадра поворота (turn), обратно — задом наперёд.
 const HERO_DIR := "res://assets/sprites/hero/"
 ## имя: [ширина кадра, высота, кадров в секунду, по кругу]
 const ANIMS := {
-	"idle": [32, 48, 6.0, true],
-	"turn": [32, 48, 16.0, false],
-	"walk": [32, 48, 11.0, true],
-	"run": [32, 48, 13.0, true],
-	"jump": [32, 48, 14.0, false],
-	"fall": [32, 48, 8.0, true],
-	"land": [32, 48, 16.0, false],
-	"mine": [48, 56, 15.0, true],
-	"build": [48, 48, 14.0, false],
+	"idle": [32, 48, 8.0, true],    # 12 кадров: дыхание, моргание раз в цикл
+	"turn": [32, 48, 18.0, false],  # 3 кадра: взгляд вбок, 3/4, профиль; обратно — задом наперёд
+	"walk": [32, 48, 14.0, true],   # 12 кадров, 2 шага
+	"run": [32, 48, 16.0, true],    # 10 кадров, в каждом шаге кадр полёта
+	"jump": [32, 48, 12.0, false],  # 5: присед, глубже, толчок, взлёт, вершина
+	"fall": [32, 48, 10.0, true],   # 4
+	"land": [32, 48, 14.0, false],  # 4: удар, выпрямление, стойка
+	"mine": [48, 56, 12.0, true],   # 10: подъём, замах, взмах, удар 2 кадра, отдача, возврат
+	"build": [48, 48, 10.0, false], # 6
 }
 ## Быстрее этого — бег, медленнее — шаг.
 const RUN_FROM := 80.0
@@ -47,7 +47,11 @@ var _was_on_floor := true
 var _side := false
 ## Сколько ещё держать кадр поворота.
 var _turn_t := 0.0
-const TURN_TIME := 0.07
+## Поворот длится ровно столько, сколько его 3 кадра.
+const TURN_TIME := 3.0 / 18.0
+## Номера кадров прыжка: толчок и вершина.
+const JUMP_PUSH := 2
+const JUMP_APEX := 4
 ## Короткие анимации (приземление, стройка) доигрывают до конца.
 var _oneshot := ""
 
@@ -86,11 +90,9 @@ static func _build_frames() -> SpriteFrames:
 
 
 ## Длительность кадра в долях: удар киркой держится дольше, моргание короткое.
-static func _frame_duration(name: String, i: int) -> float:
-	if name == "mine" and i == 4:
-		return 2.0
-	if name == "idle":
-		return [2.0, 1.0, 1.0, 1.0, 0.6, 1.0, 1.0, 1.0][i]
+## Длительность кадра в долях 1/fps. Задержки (замах, удар) нарисованы отдельными
+## кадрами, поэтому все кадры равные.
+static func _frame_duration(_name: String, _i: int) -> float:
 	return 1.0
 
 
@@ -152,6 +154,16 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 
 
+## Поворот: фронт → профиль вперёд по кадрам, профиль → фронт — те же кадры назад.
+func _start_turn(back: bool) -> void:
+	if back:
+		_sprite.play_backwards("turn")
+	else:
+		_sprite.play("turn")
+	_sprite.speed_scale = 1.0
+	_sprite.offset.y = H / 2.0 - ANIMS["turn"][1] / 2.0
+
+
 func _set_flip(left: bool) -> void:
 	_sprite.flip_h = left
 
@@ -168,19 +180,21 @@ func _animate(delta: float) -> void:
 	var want_side := not on_floor or absf(velocity.x) > 5.0 or working or _oneshot != ""
 	if want_side != _side:
 		_side = want_side
-		_turn_t = TURN_TIME
+		_turn_t = TURN_TIME if on_floor else 0.0
+		if _turn_t > 0.0:
+			_start_turn(not want_side)
 	if _turn_t > 0.0 and on_floor:
 		_turn_t -= delta
-		_play("turn")
 		return
 	_sprite.speed_scale = 1.0
 	if not on_floor:
 		_oneshot = ""
 		if velocity.y < -60.0:
-			_play("jump", 1)  # толчок (кадр 0) проскакиваем: прыжок мгновенный
+			# прыжок мгновенный: присед (кадры 0–1) проскакиваем, с толчка до вершины
+			_play("jump", JUMP_PUSH)
 		elif velocity.y < 60.0:
-			_play("jump", 2)
-			_sprite.frame = 2
+			_play("jump", JUMP_APEX)
+			_sprite.frame = JUMP_APEX
 			_sprite.pause()
 		else:
 			_play("fall")
