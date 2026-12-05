@@ -43,8 +43,8 @@ const FERTILIZER_BONUS := 1
 const WILD_SURFACE := {&"berry_bush": 1.0 / 40.0, &"carrot": 1.0 / 70.0, &"potato": 1.0 / 70.0, &"pumpkin": 1.0 / 150.0}
 const WILD_CAVE := {&"mushroom": 1.0 / 25.0}
 const WILD_CAVE_MIN_Y := 130
-## Площадка портала остаётся чистой.
-const WILD_SKIP_X := Vector2i(740, 760)
+## Площадка портала остаётся чистой: столько колонок в обе стороны от центра карты.
+const WILD_SKIP_HALF := 10
 
 
 static func exists(type: StringName) -> bool:

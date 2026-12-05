@@ -93,3 +93,21 @@ func test_newer_version_refused() -> String:
 	if not NightSave.from_data({version = NightSave.VERSION + 1}, _world()).is_empty():
 		return "новая версия открылась"
 	return ""
+
+
+func test_garbage_types_do_not_crash() -> String:
+	var r := NightSave.from_data({version = 1, clock = {total = "x", speed = null},
+		equipment = {clothes = 5, armor = {"head": [1, 2, 3]}, off_hand = ["wood_shield", 1, 0]},
+		creatures = [["zombie", null, 1, 5, 1], ["zombie", 3, 4, "x", {}], ["rabbit", 1, 1, -3, 1]],
+		portal = {x = [], y = 1}, over = "yes"}, _world())
+	if r.is_empty():
+		return "упало"
+	if r.clock.hour() != TimeData.START_HOUR or r.over:
+		return "часы или конец"
+	if r.equipment.off_hand != null:
+		return "сломанный щит загрузился"
+	if r.spawner.list.size() != 1:
+		return "существ %d" % r.spawner.list.size()
+	if r.portal.hp != PortalData.MAX_HP:
+		return "портал"
+	return ""

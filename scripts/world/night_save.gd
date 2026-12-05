@@ -12,12 +12,15 @@ static func _stack(s: Variant) -> Variant:
 
 
 static func _unstack(a: Variant, layer: StringName) -> Variant:
-	if not (a is Array and a.size() == 3):
+	if not (a is Array and a.size() == 3) or typeof(a[0]) not in [TYPE_STRING, TYPE_STRING_NAME]:
 		return null
-	var id := StringName(str(a[0]))
+	var id := StringName(a[0])
 	if not Items.exists(id) or Equipment.layer_of(id) != layer:
 		return null
-	return Inventory.make_stack(id, 1, int(a[2]))
+	var dur = ItemsSave.num(a[2])
+	if dur == null or dur <= 0:
+		return null
+	return Inventory.make_stack(id, 1, dur)
 
 
 static func to_data(clock: Clock, over: bool, over_reason: StringName, eq: Equipment, spawner: Spawner, portal: Portal) -> Dictionary:
@@ -43,41 +46,45 @@ static func to_data(clock: Clock, over: bool, over_reason: StringName, eq: Equip
 ## {clock, over, over_reason, equipment, spawner, portal}; {} — версия новее.
 ## w нужен, чтобы поставить портал старым сохранениям.
 static func from_data(d: Dictionary, w: WorldData) -> Dictionary:
-	if int(d.get("version", 0)) > VERSION:
+	if ItemsSave.num_or(d.get("version", 0), 0) > VERSION:
 		return {}
 	var clock := Clock.new()
 	var cd = d.get("clock")
 	if cd is Dictionary:
-		clock.total_hours = maxf(0.0, float(cd.get("total", TimeData.START_HOUR)))
-		clock.set_speed(int(cd.get("speed", 1)))
+		clock.total_hours = maxf(0.0, ItemsSave.fnum(cd.get("total"), TimeData.START_HOUR))
+		clock.set_speed(ItemsSave.num_or(cd.get("speed"), 1))
 	var ed = d.get("equipment")
 	var eq := Equipment.new(not (ed is Dictionary))
 	if ed is Dictionary:
 		for p in CombatData.PARTS:
-			var s = _unstack(ed.get("clothes", {}).get(String(p)), &"clothes")
+			var cl = ed.get("clothes")
+			var ar = ed.get("armor")
+			var s = _unstack(cl.get(String(p)) if cl is Dictionary else null, &"clothes")
 			eq.clothes[p] = s if s != null and Equipment.part_of(s.id) == p else null
-			var a = _unstack(ed.get("armor", {}).get(String(p)), &"armor")
+			var a = _unstack(ar.get(String(p)) if ar is Dictionary else null, &"armor")
 			eq.armor[p] = a if a != null and Equipment.part_of(a.id) == p else null
 		eq.off_hand = _unstack(ed.get("off_hand"), &"off_hand")
 	var sp := Spawner.new()
 	var crs = d.get("creatures", [])
 	if crs is Array:
 		for c in crs:
-			if not (c is Array and c.size() == 5):
+			if not (c is Array and c.size() == 5) or ItemsSave.num(c[1]) == null or ItemsSave.num(c[2]) == null:
 				continue
 			var type := StringName(str(c[0]))
 			if not Creatures.exists(type):
 				continue
-			var cr := Creature.new(type, Vector2i(int(c[1]), int(c[2])))
-			cr.hp = float(c[3])
-			cr.facing = 1 if int(c[4]) >= 0 else -1
+			var cr := Creature.new(type, Vector2i(ItemsSave.num(c[1]), ItemsSave.num(c[2])))
+			cr.hp = ItemsSave.fnum(c[3], cr.hp)
+			if cr.hp <= 0.0:
+				continue
+			cr.facing = 1 if ItemsSave.num_or(c[4], 1) >= 0 else -1
 			sp.list.append(cr)
 	var portal: Portal
 	var pd = d.get("portal")
-	if pd is Dictionary:
-		portal = Portal.create_at(Vector2i(int(pd.get("x", 0)), int(pd.get("y", 0))))
-		portal.hp = clampf(float(pd.get("hp", PortalData.MAX_HP)), 0.0, PortalData.MAX_HP)
+	if pd is Dictionary and ItemsSave.num(pd.get("x")) != null and ItemsSave.num(pd.get("y")) != null:
+		portal = Portal.create_at(Vector2i(ItemsSave.num(pd.x), ItemsSave.num(pd.y)))
+		portal.hp = clampf(ItemsSave.fnum(pd.get("hp"), PortalData.MAX_HP), 0.0, PortalData.MAX_HP)
 	else:
 		portal = Portal.create(w)
-	return {clock = clock, over = bool(d.get("over", false)), over_reason = StringName(str(d.get("reason", ""))),
+	return {clock = clock, over = ItemsSave.flag(d.get("over")), over_reason = StringName(str(d.get("reason", ""))),
 		equipment = eq, spawner = sp, portal = portal}

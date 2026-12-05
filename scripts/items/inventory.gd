@@ -34,6 +34,8 @@ static func _same(a: Dictionary, id: StringName, dur: int) -> bool:
 ## Кладёт предметы. Сначала дополняет стопки, затем пустые слоты.
 ## Возвращает сколько не влезло.
 func add(id: StringName, count: int = 1, dur: int = -1) -> int:
+	if count <= 0:
+		return 0
 	var cap := Items.max_stack(id)
 	if cap <= 0:
 		return count
@@ -89,7 +91,7 @@ func is_empty() -> bool:
 
 ## Снимает ровно count штук или ничего. С конца, чтобы не трогать панель.
 func remove(id: StringName, count: int) -> bool:
-	if count_of(id) < count:
+	if count < 0 or count_of(id) < count:
 		return false
 	var left := count
 	for i in range(slots.size() - 1, -1, -1):
@@ -105,14 +107,27 @@ func remove(id: StringName, count: int) -> bool:
 	return true
 
 
+## Есть ли такой слот.
+func valid(i: int) -> bool:
+	return i >= 0 and i < slots.size()
+
+
+## Стопка в слоте или null (и для несуществующего слота).
+func get_slot(i: int) -> Variant:
+	return slots[i] if valid(i) else null
+
+
 func take_slot(i: int) -> Variant:
+	if not valid(i):
+		return null
 	var s = slots[i]
 	slots[i] = null
 	return s
 
 
 func put_slot(i: int, stack: Variant) -> void:
-	slots[i] = stack
+	if valid(i):
+		slots[i] = stack
 
 
 ## Переносит слот from в слот to (в этом или другом инвентаре):
@@ -121,6 +136,8 @@ func move(from: int, to: int, inv_to: Inventory = null) -> void:
 	if inv_to == null:
 		inv_to = self
 	if inv_to == self and from == to:
+		return
+	if not valid(from) or not inv_to.valid(to):
 		return
 	var a = slots[from]
 	if a == null:
@@ -139,7 +156,7 @@ func move(from: int, to: int, inv_to: Inventory = null) -> void:
 
 ## Делит стопку пополам в первый пустой слот. false, если некуда или нечего.
 func split(i: int) -> bool:
-	var s = slots[i]
+	var s = get_slot(i)
 	if s == null or s.count < 2:
 		return false
 	var free := slots.find(null)

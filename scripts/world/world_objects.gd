@@ -44,6 +44,9 @@ func place(w: WorldData, type: StringName, origin: Vector2i, player: Rect2i) -> 
 func restore(type: StringName, origin: Vector2i, level: int, inv: Inventory) -> int:
 	if not Stations.exists(type):
 		return -1
+	for c in footprint(type, origin):
+		if _cells.has(c):
+			return -1  # испорченное сохранение: объекты не должны пересекаться
 	return _add(type, origin, clampi(level, 1, Stations.max_level(type)), inv)
 
 
@@ -83,18 +86,29 @@ func remove(id: int) -> StringName:
 	return Stations.item_of(obj.type)
 
 
-## Хранилища, у которых хоть одна клетка в квадрате радиуса radius вокруг c.
-## Порядок — по возрастанию id (стабилен между запусками).
-func chests_near(c: Vector2i, radius: int) -> Array[Inventory]:
+## Прямоугольник клеток объекта.
+func rect_of(id: int) -> Rect2i:
+	var obj := get_obj(id)
+	if obj.is_empty():
+		return Rect2i()
+	var s := Stations.size(obj.type)
+	return Rect2i(obj.origin.x, obj.origin.y - s.y + 1, s.x, s.y)
+
+
+## Хранилища, у которых хоть одна клетка не дальше radius клеток (по каждой оси)
+## от прямоугольника area. Порядок — по возрастанию id (стабилен между запусками).
+func chests_near_area(area: Rect2i, radius: int) -> Array[Inventory]:
+	var grown := area.grow(radius)
 	var out: Array[Inventory] = []
 	var ids := objects.keys()
 	ids.sort()
 	for id in ids:
 		var obj: Dictionary = objects[id]
-		if obj.inv == null:
-			continue
-		for cell in footprint(obj.type, obj.origin):
-			if absi(cell.x - c.x) <= radius and absi(cell.y - c.y) <= radius:
-				out.append(obj.inv)
-				break
+		if obj.inv != null and grown.intersects(rect_of(id)):
+			out.append(obj.inv)
 	return out
+
+
+## То же для одной клетки c.
+func chests_near(c: Vector2i, radius: int) -> Array[Inventory]:
+	return chests_near_area(Rect2i(c, Vector2i.ONE), radius)

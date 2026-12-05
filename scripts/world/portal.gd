@@ -9,7 +9,8 @@ var hp := PortalData.MAX_HP
 ## В центре площадки старта на поверхности.
 static func create(w: WorldData) -> Portal:
 	var p := Portal.new()
-	var x := PortalData.ORIGIN_X
+	var sp := WorldGenerator.spawn_range(w.width)
+	var x := (sp.x + sp.y) / 2 - PortalData.SIZE.x / 2
 	p.origin = Vector2i(x, WorldGenerator.surface_y(w, x) - 1)
 	return p
 
@@ -44,7 +45,7 @@ func repair(bp: Inventory, objects: WorldObjects = null) -> bool:
 		return false
 	var srcs: Array[Inventory] = [bp]
 	if objects != null:
-		srcs.append_array(objects.chests_near(origin, PortalData.CHEST_RADIUS))
+		srcs.append_array(objects.chests_near_area(rect(), PortalData.CHEST_RADIUS))
 	if not Crafting.has_all(PortalData.REPAIR_COST, srcs):
 		return false
 	Crafting.take_all(PortalData.REPAIR_COST, srcs)

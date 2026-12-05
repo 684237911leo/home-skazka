@@ -12,7 +12,7 @@ static func sources(backpack: Inventory, objects: WorldObjects, station_id: int)
 	var st := objects.get_obj(station_id)
 	if st.is_empty():
 		return out
-	out.append_array(objects.chests_near(st.origin, Stations.CHEST_RADIUS))
+	out.append_array(objects.chests_near_area(objects.rect_of(station_id), Stations.CHEST_RADIUS))
 	return out
 
 
