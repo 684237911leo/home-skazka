@@ -10,3 +10,9 @@ godot --headless --path . -s tests/run_tests.gd
 ```
 
 Успех: `0 failed`, код выхода 0.
+
+## Карта мира картинкой
+
+```sh
+godot --headless --path . -s tools/preview_world.gd -- <код мира> world.png
+```
