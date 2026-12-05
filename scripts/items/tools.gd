@@ -3,7 +3,7 @@ extends RefCounted
 ## Копание инструментами, износ и починка. Только логика.
 
 ## Доля материала рецепта, которая уходит на починку с нуля до полной прочности.
-const REPAIR_SHARE := 0.5
+const REPAIR_SHARE := Balance.REPAIR_SHARE
 ## Эти входы рецепта при починке не нужны.
 const REPAIR_SKIP := [&"stick"]
 

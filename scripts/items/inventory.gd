@@ -3,9 +3,9 @@ extends RefCounted
 ## Рюкзак или сундук: ряд слотов. Слот — null или {id, count, dur}.
 ## dur — прочность (-1 у вещей без прочности). Только логика.
 
-const BACKPACK := 24
+const BACKPACK := Balance.BACKPACK_SLOTS
 ## Первые HOTBAR слотов рюкзака — панель быстрого доступа.
-const HOTBAR := 8
+const HOTBAR := Balance.HOTBAR_SLOTS
 
 var slots: Array = []
 
