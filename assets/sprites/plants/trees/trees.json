@@ -1,0 +1,175 @@
+{
+ "note": "anchor кроны — точка кроны над серединой верхнего края тайла top; у основания (48×16) клетка ствола — x 16..31; full — дерево целиком, root — точка (левый край клетки ствола, низ) в картинке full",
+ "trees": {
+  "oak": {
+   "base": "oak_base.png",
+   "segments": [
+    "oak_trunk_1.png",
+    "oak_trunk_2.png"
+   ],
+   "branch_left": "oak_branch_left.png",
+   "branch_right": "oak_branch_right.png",
+   "top": "oak_top.png",
+   "crowns": [
+    {
+     "file": "oak_crown_1.png",
+     "anchor": [
+      34,
+      46
+     ]
+    },
+    {
+     "file": "oak_crown_2.png",
+     "anchor": [
+      31,
+      42
+     ]
+    },
+    {
+     "file": "oak_crown_3.png",
+     "anchor": [
+      36,
+      48
+     ]
+    }
+   ],
+   "full": [
+    {
+     "file": "oak_full_1.png",
+     "root": [
+      26,
+      110
+     ]
+    },
+    {
+     "file": "oak_full_2.png",
+     "root": [
+      23,
+      106
+     ]
+    },
+    {
+     "file": "oak_full_3.png",
+     "root": [
+      28,
+      112
+     ]
+    }
+   ]
+  },
+  "apple": {
+   "base": "apple_base.png",
+   "segments": [
+    "apple_trunk_1.png"
+   ],
+   "top": "apple_top.png",
+   "crowns": [
+    {
+     "file": "apple_crown_1_plain.png",
+     "anchor": [
+      27,
+      32
+     ],
+     "fruit": false
+    },
+    {
+     "file": "apple_crown_1_fruit.png",
+     "anchor": [
+      27,
+      32
+     ],
+     "fruit": true
+    },
+    {
+     "file": "apple_crown_2_plain.png",
+     "anchor": [
+      25,
+      30
+     ],
+     "fruit": false
+    },
+    {
+     "file": "apple_crown_2_fruit.png",
+     "anchor": [
+      25,
+      30
+     ],
+     "fruit": true
+    }
+   ],
+   "full": [
+    {
+     "file": "apple_full_1_plain.png",
+     "root": [
+      19,
+      80
+     ],
+     "fruit": false
+    },
+    {
+     "file": "apple_full_1_fruit.png",
+     "root": [
+      19,
+      80
+     ],
+     "fruit": true
+    },
+    {
+     "file": "apple_full_2_plain.png",
+     "root": [
+      17,
+      78
+     ],
+     "fruit": false
+    },
+    {
+     "file": "apple_full_2_fruit.png",
+     "root": [
+      17,
+      78
+     ],
+     "fruit": true
+    }
+   ]
+  },
+  "pine": {
+   "base": "pine_base.png",
+   "segments": [
+    "pine_trunk_1.png"
+   ],
+   "top": "pine_top.png",
+   "crowns": [
+    {
+     "file": "pine_crown_1.png",
+     "anchor": [
+      25,
+      46
+     ]
+    },
+    {
+     "file": "pine_crown_2.png",
+     "anchor": [
+      29,
+      55
+     ]
+    }
+   ],
+   "full": [
+    {
+     "file": "pine_full_1.png",
+     "root": [
+      17,
+      110
+     ]
+    },
+    {
+     "file": "pine_full_2.png",
+     "root": [
+      21,
+      119
+     ]
+    }
+   ]
+  }
+ }
+}
