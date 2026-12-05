@@ -38,9 +38,7 @@ func _ready() -> void:
 	backdrop.setup(horizon, 1)
 	backdrop.add_ground(horizon, 1280.0 / ZOOM)
 	# герой стоит на земле в меню
-	var hero := Player.new()
-	var frame := hero.make_frame(0, false)
-	hero.free()
+	var frame := Player.frame_image(0)
 	var hs := Sprite2D.new()
 	hs.texture = ImageTexture.create_from_image(frame)
 	hs.centered = false
@@ -255,7 +253,7 @@ func _add_portrait(hud: CanvasLayer, seed: int) -> void:
 	frame.add_theme_stylebox_override("panel", sb)
 	row.add_child(frame)
 	var face := TextureRect.new()
-	var head := player.make_frame(0, false).get_region(Rect2i(2, 1, 18, 17))
+	var head := Player.frame_image(0).get_region(Rect2i(12, 0, 20, 18))
 	head.resize(head.get_width() * 4, head.get_height() * 4, Image.INTERPOLATE_NEAREST)
 	face.texture = ImageTexture.create_from_image(head)
 	frame.add_child(face)
@@ -353,6 +351,7 @@ func _on_cell_held(c: Vector2i) -> void:
 
 func _on_cell_released() -> void:
 	_held = false
+	player.working = false
 	_dig_progress = 0.0
 	view.clear_highlight()
 
@@ -371,6 +370,9 @@ func _work_on_cell(delta: float) -> void:
 		return
 	var id := world.get_block(c)
 	var t := Blocks.dig_time(id)
+	player.working = reach and id != Blocks.Id.AIR and t >= 0.0
+	if player.working:
+		player.face_toward(c.x * TILE + TILE / 2.0)
 	if not reach or id == Blocks.Id.AIR or t < 0.0:
 		_dig_progress = 0.0
 		view.set_highlight(c, 0.0, reach and id == Blocks.Id.AIR)

@@ -53,10 +53,10 @@ func test_far_chunks_excluded() -> String:
 
 func test_player_cell_rect() -> String:
 	var p := Player.new()
-	p.position = Vector2(10 * 16 + 8, 5 * 16 + 2)  # центр 12×28
+	p.position = Vector2(10 * 16 + 8, 6 * 16 - 22)  # центр 14×44, ноги на строке 6
 	var r := p.cell_rect()
 	p.free()
-	# по x 162..174 → клетка 10; по y 68..96 → клетки 4..5
-	if r != Rect2i(10, 4, 1, 2):
+	# по x 161..175 → клетка 10; по y 52..96 → клетки 3..5
+	if r != Rect2i(10, 3, 1, 3):
 		return "cell_rect %s" % r
 	return ""
