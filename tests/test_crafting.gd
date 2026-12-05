@@ -162,6 +162,9 @@ func test_every_recipe_reachable() -> String:
 	for t in Plants.WILD_SURFACE.keys() + Plants.WILD_CAVE.keys():
 		for y in Plants.get_data(t).crop:
 			obtainable[y[0]] = true
+	for t in Creatures.DATA:
+		for l in Creatures.DATA[t].loot:
+			obtainable[l[0]] = true
 	var changed := true
 	while changed:
 		changed = false

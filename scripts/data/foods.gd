@@ -17,6 +17,10 @@ const DATA := {
 	&"mushroom_soup": {food = 18.0, heal = 4.0, warm = true},
 	&"veg_stew": {food = 30.0, heal = 6.0, warm = true},
 	&"pumpkin_pie": {food = 40.0, heal = 5.0, warm = false},
+	# Мясо (1.4)
+	&"meat": {food = 5.0, heal = 0.0, warm = false},
+	&"cooked_meat": {food = 20.0, heal = 3.0, warm = false},
+	&"meat_stew": {food = 45.0, heal = 8.0, warm = true},
 }
 
 

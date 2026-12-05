@@ -3,10 +3,10 @@ extends RefCounted
 ## Все предметы игры. Только данные. В сохранениях предмет записан строковым id,
 ## поэтому новые предметы можно добавлять куда угодно.
 ##
-## Поля: kind (resource, tool, weapon, armor, placeable, light, seed, food, utility), stack,
+## Поля: kind (resource, tool, weapon, armor, placeable, light, seed, food, utility, clothing, ammo), stack,
 ## dur (прочность, 0 = нет), tool (pickaxe, axe), tier, power (во сколько раз
-## быстрее рук), block (какой блок ставит), object (какой станок/сундук ставит),
-## slot (часть брони).
+## быстрее рук), block (какой блок ставит), object (какой станок/сундук ставит).
+## Части тела одежды и брони, урон оружия — в combat_data.gd.
 
 const DATA := {
 	# Ресурсы
@@ -32,10 +32,10 @@ const DATA := {
 	&"iron_sword": {kind = &"weapon", stack = 1, dur = 250},
 	&"wood_shield": {kind = &"weapon", stack = 1, dur = 80},
 	# Броня (носится с 1.4)
-	&"iron_helmet": {kind = &"armor", stack = 1, dur = 200, slot = &"head"},
-	&"iron_chestplate": {kind = &"armor", stack = 1, dur = 300, slot = &"body"},
-	&"iron_leggings": {kind = &"armor", stack = 1, dur = 260, slot = &"legs"},
-	&"iron_boots": {kind = &"armor", stack = 1, dur = 180, slot = &"feet"},
+	&"iron_helmet": {kind = &"armor", stack = 1, dur = 200},
+	&"iron_chestplate": {kind = &"armor", stack = 1, dur = 300},
+	&"iron_leggings": {kind = &"armor", stack = 1, dur = 260},
+	&"iron_boots": {kind = &"armor", stack = 1, dur = 180},
 	# Растения и урожай (1.3)
 	&"wheat_seeds": {kind = &"seed", stack = 99},
 	&"flax_seeds": {kind = &"seed", stack = 99},
@@ -65,6 +65,32 @@ const DATA := {
 	&"iron_hoe": {kind = &"tool", stack = 1, dur = 250, tool = &"hoe", tier = 3, power = 1.0},
 	## Лейка не кончается и не изнашивается (воды в мире нет до этапа 4).
 	&"watering_can": {kind = &"utility", stack = 1},
+	# Оружие и боеприпасы (1.4)
+	&"wood_spear": {kind = &"weapon", stack = 1, dur = 60},
+	&"stone_spear": {kind = &"weapon", stack = 1, dur = 130},
+	&"iron_spear": {kind = &"weapon", stack = 1, dur = 250},
+	&"bow": {kind = &"weapon", stack = 1, dur = 150},
+	&"arrow": {kind = &"ammo", stack = 99},
+	# Одежда (тепло) и кожаная броня (1.4)
+	&"tshirt": {kind = &"clothing", stack = 1, dur = 300},
+	&"pants": {kind = &"clothing", stack = 1, dur = 300},
+	&"linen_shirt": {kind = &"clothing", stack = 1, dur = 400},
+	&"linen_pants": {kind = &"clothing", stack = 1, dur = 400},
+	&"fur_coat": {kind = &"clothing", stack = 1, dur = 400},
+	&"fur_hat": {kind = &"clothing", stack = 1, dur = 300},
+	&"leather_helmet": {kind = &"armor", stack = 1, dur = 120},
+	&"leather_chest": {kind = &"armor", stack = 1, dur = 180},
+	&"leather_legs": {kind = &"armor", stack = 1, dur = 150},
+	&"leather_boots": {kind = &"armor", stack = 1, dur = 100},
+	# Добыча с животных и ткани (1.4)
+	&"meat": {kind = &"food", stack = 99},
+	&"cooked_meat": {kind = &"food", stack = 99},
+	&"meat_stew": {kind = &"food", stack = 20},
+	&"hide": {kind = &"resource", stack = 99},
+	&"leather": {kind = &"resource", stack = 99},
+	&"feather": {kind = &"resource", stack = 99},
+	&"thread": {kind = &"resource", stack = 99},
+	&"linen": {kind = &"resource", stack = 99},
 	# Станки и сундуки
 	&"workbench": {kind = &"placeable", stack = 10, object = &"workbench"},
 	&"furnace": {kind = &"placeable", stack = 10, object = &"furnace"},
@@ -121,7 +147,3 @@ static func places_block(id: StringName) -> int:
 
 static func places_object(id: StringName) -> StringName:
 	return _field(id, &"object", &"")
-
-
-static func armor_slot(id: StringName) -> StringName:
-	return _field(id, &"slot", &"")

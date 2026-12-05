@@ -20,6 +20,8 @@ const WEAPONS := {
 const ARROW_GRAVITY := 9.0
 const ARROW_LIFETIME := 3.0
 
+## Щиты (носятся во второй руке).
+const SHIELDS := [&"wood_shield"]
 ## Щит во второй руке: доля урона спереди, которая проходит.
 const SHIELD_PASS := 0.5
 
