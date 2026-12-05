@@ -40,6 +40,13 @@ func place(w: WorldData, type: StringName, origin: Vector2i, player: Rect2i) -> 
 	return _add(type, origin, 1, null)
 
 
+## Возвращает объект из сохранения без проверок места. -1, если тип неизвестен.
+func restore(type: StringName, origin: Vector2i, level: int, inv: Inventory) -> int:
+	if not Stations.exists(type):
+		return -1
+	return _add(type, origin, clampi(level, 1, Stations.max_level(type)), inv)
+
+
 func _add(type: StringName, origin: Vector2i, level: int, inv: Inventory) -> int:
 	var id := _next_id
 	_next_id += 1
