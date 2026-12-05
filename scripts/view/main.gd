@@ -253,7 +253,7 @@ func _add_portrait(hud: CanvasLayer, seed: int) -> void:
 	frame.add_theme_stylebox_override("panel", sb)
 	row.add_child(frame)
 	var face := TextureRect.new()
-	var head := Player.frame_image(0).get_region(Rect2i(12, 7, 20, 17))
+	var head := Player.frame_image(0).get_region(Rect2i(5, 1, 22, 20))
 	head.resize(head.get_width() * 4, head.get_height() * 4, Image.INTERPOLATE_NEAREST)
 	face.texture = ImageTexture.create_from_image(head)
 	frame.add_child(face)
@@ -366,6 +366,8 @@ func _work_on_cell(delta: float) -> void:
 	if touch.mode == TouchControls.Mode.PLACE:
 		if WorldEdit.place(world, body, c, touch.selected_block):
 			view.refresh_cell(c)
+			player.face_toward(c.x * TILE + TILE / 2.0)
+			player.use_hand()
 		view.set_highlight(c, 0.0, reach and not body.has_point(c))
 		return
 	var id := world.get_block(c)

@@ -13,6 +13,14 @@ func _initialize() -> void:
 	m.view.flush_trees()
 	await create_timer(1.2).timeout
 	root.get_texture().get_image().save_png("/tmp/s_surface.png")
+	m.player.move_input = 1.0
+	await create_timer(0.6).timeout
+	root.get_texture().get_image().save_png("/tmp/s_run.png")
+	m.player.jump()
+	await create_timer(0.12).timeout
+	root.get_texture().get_image().save_png("/tmp/s_jump.png")
+	m.player.move_input = 0.0
+	await create_timer(1.0).timeout
 	var w: WorldData = m.world
 	var tx := -1
 	for x in range(720, 1000):
@@ -40,4 +48,7 @@ func _initialize() -> void:
 			break
 	await create_timer(1.0).timeout
 	root.get_texture().get_image().save_png("/tmp/s_cave.png")
+	m.player.working = true
+	await create_timer(0.2).timeout
+	root.get_texture().get_image().save_png("/tmp/s_mine.png")
 	quit()

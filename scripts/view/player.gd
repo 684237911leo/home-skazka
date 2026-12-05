@@ -15,23 +15,33 @@ const JUMP_HEIGHT := 2.25 * TILE
 const MAX_FALL := 600.0
 const JUMP_BUFFER := 0.12
 
-const SHEET := "res://assets/sprites/hero.png"
-const FRAME := Vector2i(44, 56)
-## Порядок кадров в листе (как POSES в tools/art/hero.py).
-const IDLE := [0, 1]
-const WALK := [2, 3, 4, 5, 6, 7]
-const JUMP := 8
-const FALL := 9
-const DIG := [10, 11, 12]
+## Анимации героя — полосы кадров assets/sprites/hero/hero_<имя>.png
+## (рисуются скриптом tools/art/hero_v2.py). Кадр 32×48, ноги на нижней строке;
+## у копания кадр 48×56 (место под кирку), у стройки 48×48 (рука вперёд), герой сдвинут на 8 вправо.
+const HERO_DIR := "res://assets/sprites/hero/"
+## имя: [ширина кадра, высота, кадров в секунду, по кругу]
+const ANIMS := {
+	"idle": [32, 48, 6.0, true],
+	"walk": [32, 48, 11.0, true],
+	"run": [32, 48, 13.0, true],
+	"jump": [32, 48, 14.0, false],
+	"fall": [32, 48, 8.0, true],
+	"land": [32, 48, 16.0, false],
+	"mine": [48, 56, 15.0, true],
+	"build": [48, 48, 14.0, false],
+}
+## Быстрее этого — бег, медленнее — шаг.
+const RUN_FROM := 80.0
 
 ## -1..1 от джойстика или клавиш.
 var move_input := 0.0
 ## Герой копает: играет взмахи киркой.
 var working := false
 var _jump_timer := 0.0
-var _anim_t := 0.0
-var _sprite: Sprite2D
-var _frames: Array[AtlasTexture] = []
+var _sprite: AnimatedSprite2D
+var _was_on_floor := true
+## Короткие анимации (приземление, стройка) доигрывают до конца.
+var _oneshot := ""
 
 
 func _init() -> void:
@@ -43,24 +53,63 @@ func _init() -> void:
 	floor_snap_length = 4.0
 	floor_constant_speed = true
 	safe_margin = 0.04
-	_sprite = Sprite2D.new()
+	_sprite = AnimatedSprite2D.new()
+	_sprite.sprite_frames = _build_frames()
 	add_child(_sprite)
-	var sheet: Texture2D = load(SHEET)
-	for i in sheet.get_width() / FRAME.x:
-		var a := AtlasTexture.new()
-		a.atlas = sheet
-		a.region = Rect2(i * FRAME.x, 0, FRAME.x, FRAME.y)
-		_frames.append(a)
-	# низ ботинок на низу хитбокса
-	# +1: нижняя строка кадра пустая, ботинки ставим ровно на верх блока
-	_sprite.offset = Vector2(1, H / 2.0 - FRAME.y / 2.0 + 1.0)
-	_sprite.texture = _frames[IDLE[0]]
+	_sprite.animation_finished.connect(func() -> void: _oneshot = "")
+	_play("idle")
 
 
-## Картинка кадра (для портрета и меню).
-static func frame_image(index: int) -> Image:
-	var sheet: Texture2D = load(SHEET)
-	return sheet.get_image().get_region(Rect2i(index * FRAME.x, 0, FRAME.x, FRAME.y))
+static func _build_frames() -> SpriteFrames:
+	var sf := SpriteFrames.new()
+	sf.remove_animation("default")
+	for name: String in ANIMS:
+		var a: Array = ANIMS[name]
+		var sheet: Texture2D = load(HERO_DIR + "hero_%s.png" % name)
+		sf.add_animation(name)
+		sf.set_animation_speed(name, a[2])
+		sf.set_animation_loop(name, a[3])
+		for i in sheet.get_width() / int(a[0]):
+			var t := AtlasTexture.new()
+			t.atlas = sheet
+			t.region = Rect2(i * int(a[0]), 0, a[0], a[1])
+			sf.add_frame(name, t, _frame_duration(name, i))
+	return sf
+
+
+## Длительность кадра в долях: удар киркой держится дольше, моргание короткое.
+static func _frame_duration(name: String, i: int) -> float:
+	if name == "mine" and i == 4:
+		return 2.0
+	if name == "idle":
+		return [5.0, 3.0, 5.0, 1.0][i]
+	return 1.0
+
+
+func _play(name: String, from_frame := -1) -> void:
+	if _sprite.animation != name:
+		_sprite.play(name)
+		if from_frame >= 0:
+			_sprite.frame = from_frame
+		# низ кадра — низ хитбокса (ноги на верхе блока)
+		var h: int = ANIMS[name][1]
+		_sprite.offset.y = H / 2.0 - h / 2.0
+	elif not _sprite.is_playing() and ANIMS[name][3]:
+		_sprite.play(name)
+
+
+## Картинка кадра анимации (для портрета и меню).
+static func frame_image(index: int, anim := "idle") -> Image:
+	var a: Array = ANIMS[anim]
+	var sheet: Texture2D = load(HERO_DIR + "hero_%s.png" % anim)
+	return sheet.get_image().get_region(Rect2i(index * int(a[0]), 0, a[0], a[1]))
+
+
+## Сыграть движение руки при постройке блока.
+func use_hand() -> void:
+	_oneshot = "build"
+	_sprite.stop()
+	_play("build")
 
 
 func jump() -> void:
@@ -97,22 +146,34 @@ func _physics_process(delta: float) -> void:
 
 func _set_flip(left: bool) -> void:
 	_sprite.flip_h = left
-	# тело в кадре чуть левее центра: при развороте сдвиг зеркалится
-	_sprite.offset.x = -1.0 if left else 1.0
 
 
-func _animate(delta: float) -> void:
+func _animate(_delta: float) -> void:
 	if absf(move_input) > 0.05:
 		_set_flip(move_input < 0)
-	_anim_t += delta
-	var f: int
-	if not is_on_floor():
-		f = JUMP if velocity.y < 0.0 else FALL
-	elif absf(velocity.x) > 5.0:
-		f = WALK[int(_anim_t * absf(velocity.x) / 14.0) % WALK.size()]
+	var on_floor := is_on_floor()
+	if on_floor and not _was_on_floor and velocity.y >= 0.0:
+		_oneshot = "land"
+		_sprite.stop()
+	_was_on_floor = on_floor
+	if not on_floor:
+		_oneshot = ""
+		if velocity.y < -60.0:
+			_play("jump", 1)  # толчок (кадр 0) проскакиваем: прыжок мгновенный
+		elif velocity.y < 60.0:
+			_play("jump", 2)
+			_sprite.frame = 2
+			_sprite.pause()
+		else:
+			_play("fall")
+		return
+	if absf(velocity.x) > 5.0:
+		_oneshot = ""
+		_play("run" if absf(velocity.x) > RUN_FROM else "walk")
 	elif working:
-		# замах, над головой, удар — удар держится дольше
-		f = DIG[mini(int(fmod(_anim_t, 0.5) * 8.0), 2)]
+		_oneshot = ""
+		_play("mine")
+	elif _oneshot != "":
+		_play(_oneshot)
 	else:
-		f = IDLE[int(_anim_t * 1.6) % IDLE.size()]
-	_sprite.texture = _frames[f]
+		_play("idle")
