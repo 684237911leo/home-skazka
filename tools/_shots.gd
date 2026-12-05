@@ -49,6 +49,25 @@ func _initialize() -> void:
 			break
 	await create_timer(1.0).timeout
 	root.get_texture().get_image().save_png("/tmp/s_cave.png")
+	# копание по-настоящему: держим клетку впереди на уровне головы, груди, ног;
+	# снимок — в кадре удара (контакт кирки с блоком)
+	var body: Rect2i = m.player.cell_rect()
+	var dirs := {"up": body.position.y, "fwd": body.position.y + 1, "down": body.position.y + 2}
+	for d: String in dirs:
+		var c := Vector2i(body.position.x + body.size.x, dirs[d])
+		w.set_block(c, Blocks.Id.STONE)
+		m.view.refresh_cell(c)
+		m._on_cell_held(c)
+		var shot := false
+		for k in 120:
+			await process_frame
+			if m.player._sprite.animation == "mine_" + d and m.player._sprite.frame == 4:
+				shot = true
+				break
+		print("mine ", d, ": anim=", m.player._sprite.animation, " hit=", shot)
+		root.get_texture().get_image().save_png("/tmp/s_mine_%s.png" % d)
+		m._on_cell_released()
+		await create_timer(0.1).timeout
 	m.player.working = true
 	await create_timer(0.2).timeout
 	root.get_texture().get_image().save_png("/tmp/s_mine.png")

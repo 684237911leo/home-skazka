@@ -379,12 +379,24 @@ func _work_on_cell(delta: float) -> void:
 		_dig_progress = 0.0
 		view.set_highlight(c, 0.0, reach and id == Blocks.Id.AIR)
 		return
+	if _dig_progress == 0.0:
+		player.begin_mine(_mine_dir(body, c), t)
 	_dig_progress += delta
 	if _dig_progress >= t:
 		_dig_progress = 0.0
 		if WorldEdit.dig(world, body, c) != Blocks.Id.AIR:
 			view.refresh_cell(c)
 	view.set_highlight(c, _dig_progress / t, true)
+
+
+## Где цель по высоте относительно героя (3 клетки роста): на уровне головы и выше —
+## удар снизу вверх, на уровне груди — вперёд, у ног и ниже — вниз.
+func _mine_dir(body: Rect2i, c: Vector2i) -> String:
+	if c.y <= body.position.y:
+		return "up"
+	if c.y == body.position.y + 1:
+		return "fwd"
+	return "down"
 
 
 func _view_size() -> Vector2:

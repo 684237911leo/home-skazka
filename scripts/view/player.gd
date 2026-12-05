@@ -17,22 +17,13 @@ const JUMP_BUFFER := 0.12
 
 ## Анимации героя — полосы кадров assets/sprites/hero/hero_<имя>.png
 ## (рисуются скриптом tools/art/hero_v3.py по скелету). Кадр 32×48, ноги на нижней
-## строке; у копания кадр 48×56 (место под кирку), у стройки 48×48 (рука вперёд).
+## строке; у копания кадр 64×64 (кирка спереди и над головой), у стройки 48×48.
+## Таблица размеров, скоростей и длительностей кадров генерируется тем же скриптом.
 ## Стоит — лицом к игроку (idle), всё движение и действия — в профиль вправо,
 ## влево — отражением. Между видами — 3 кадра поворота (turn), обратно — задом наперёд.
 const HERO_DIR := "res://assets/sprites/hero/"
-## имя: [ширина кадра, высота, кадров в секунду, по кругу]
-const ANIMS := {
-	"idle": [32, 48, 8.0, true],    # 12 кадров: дыхание, моргание раз в цикл
-	"turn": [32, 48, 18.0, false],  # 3 кадра: взгляд вбок, 3/4, профиль; обратно — задом наперёд
-	"walk": [32, 48, 14.0, true],   # 12 кадров, 2 шага
-	"run": [32, 48, 16.0, true],    # 10 кадров, в каждом шаге кадр полёта
-	"jump": [32, 48, 12.0, false],  # 5: присед, глубже, толчок, взлёт, вершина
-	"fall": [32, 48, 10.0, true],   # 4
-	"land": [32, 48, 14.0, false],  # 4: удар, выпрямление, стойка
-	"mine": [48, 56, 12.0, true],   # 10: подъём, замах, взмах, удар 2 кадра, отдача, возврат
-	"build": [48, 48, 10.0, false], # 6
-}
+const HeroAnims := preload("res://scripts/view/hero_anims.gd")
+const ANIMS := HeroAnims.ANIMS
 ## Быстрее этого — бег, медленнее — шаг.
 const RUN_FROM := 80.0
 
@@ -40,6 +31,10 @@ const RUN_FROM := 80.0
 var move_input := 0.0
 ## Герой копает: играет взмахи киркой.
 var working := false
+## Копание: анимация по высоте цели (mine_up, mine_fwd, mine_down) и её скорость,
+## подобранная так, чтобы удар кирки пришёлся ровно на момент, когда блок ломается.
+var _mine_anim := "mine_fwd"
+var _mine_speed := 1.0
 var _jump_timer := 0.0
 var _sprite: AnimatedSprite2D
 var _was_on_floor := true
@@ -85,15 +80,41 @@ static func _build_frames() -> SpriteFrames:
 			var t := AtlasTexture.new()
 			t.atlas = sheet
 			t.region = Rect2(i * int(a[0]), 0, a[0], a[1])
-			sf.add_frame(name, t, _frame_duration(name, i))
+			sf.add_frame(name, t, float(a[4][i]))
 	return sf
 
 
-## Длительность кадра в долях: удар киркой держится дольше, моргание короткое.
-## Длительность кадра в долях 1/fps. Задержки (замах, удар) нарисованы отдельными
-## кадрами, поэтому все кадры равные.
-static func _frame_duration(_name: String, _i: int) -> float:
-	return 1.0
+## Тиков от начала цикла копания до удара и длина всего цикла.
+static func mine_ticks() -> Vector2i:
+	var ticks: Array = ANIMS["mine_fwd"][4]
+	var hit := 0
+	for i in HeroAnims.MINE_HIT:
+		hit += int(ticks[i])
+	var cycle := 0
+	for t in ticks:
+		cycle += int(t)
+	return Vector2i(hit, cycle)
+
+
+## Скорость анимации копания: n-й удар (n взмахов на блок) приходится на dig_time.
+static func mine_speed(dig_time: float) -> float:
+	var tk := mine_ticks()
+	var fps: float = ANIMS["mine_fwd"][2]
+	var cycle_s := tk.y / fps
+	var n := maxi(1, ceili(dig_time / cycle_s - 0.001))
+	var hit_n := (tk.x + (n - 1) * tk.y) / fps
+	return clampf(hit_n / maxf(dig_time, 0.01), 0.6, 2.0)
+
+
+## Начать копать новый блок: dir — "up", "fwd" или "down" (где блок по высоте),
+## взмах начинается заново и подгоняется под время копания.
+func begin_mine(dir: String, dig_time: float) -> void:
+	_mine_anim = "mine_" + dir
+	_mine_speed = mine_speed(dig_time)
+	if _sprite.animation.begins_with("mine_"):
+		_sprite.play(_mine_anim)
+		_sprite.frame = 0
+		_sprite.offset.y = H / 2.0 - ANIMS[_mine_anim][1] / 2.0
 
 
 func _play(name: String, from_frame := -1) -> void:
@@ -208,7 +229,8 @@ func _animate(delta: float) -> void:
 			_sprite.speed_scale = clampf(absf(velocity.x) / 60.0, 0.6, 1.3)
 	elif working:
 		_oneshot = ""
-		_play("mine")
+		_play(_mine_anim)
+		_sprite.speed_scale = _mine_speed
 	elif _oneshot != "":
 		_play(_oneshot)
 	else:
