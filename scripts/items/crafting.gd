@@ -68,13 +68,28 @@ static func _fits_after(r: Dictionary, backpack: Inventory) -> bool:
 	return trial.can_add(r.output, r.count)
 
 
-static func craft(recipe_id: StringName, backpack: Inventory, objects: WorldObjects = null, station_id: int = -1) -> bool:
+## skills и rng (необязательны): опыт за крафт на станке и шанс вернуть
+## единицу самого большого входа (кузнец на печи и наковальне, повар на очаге).
+static func craft(recipe_id: StringName, backpack: Inventory, objects: WorldObjects = null, station_id: int = -1, skills: Skills = null, rng: RandomNumberGenerator = null) -> bool:
 	if not can_craft(recipe_id, backpack, objects, station_id):
 		return false
 	var r := Recipes.find(recipe_id)
 	take_all(r.inputs, sources(backpack, objects, station_id))
 	backpack.add(r.output, r.count)
+	if skills != null and r.station != &"":
+		skills.act(Stations.xp_action(r.station))
+		var save := Stations.save_stat(r.station)
+		if save != &"" and skills.roll(save, rng):
+			backpack.add(_largest_input(r.inputs), 1)
 	return true
+
+
+static func _largest_input(inputs: Dictionary) -> StringName:
+	var best: StringName = &""
+	for item in inputs:
+		if best == &"" or inputs[item] > inputs[best]:
+			best = item
+	return best
 
 
 ## Поднимает уровень станка на 1, тратя цену из рюкзака и сундуков рядом.

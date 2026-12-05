@@ -15,6 +15,35 @@ const DATA := {
 	Blocks.Id.PLANKS: {tier = 0, tool = &"axe", drop = &"planks"},
 }
 
+## Случайная дополнительная добыча: [предмет, шанс]. Шанс умножается на seed_mult навыка.
+const EXTRA := {
+	Blocks.Id.GRASS: [[&"wheat_seeds", 0.08], [&"flax_seeds", 0.04], [&"root", 0.05]],
+	Blocks.Id.LEAVES: [[&"oak_sapling", 0.06], [&"pine_sapling", 0.03], [&"apple_sapling", 0.02]],
+}
+
+## Опыт за выкопанный блок (SkillsData.XP).
+const XP := {
+	Blocks.Id.WOOD: &"dig_wood",
+	Blocks.Id.STONE: &"dig_stone",
+	Blocks.Id.COAL: &"dig_ore",
+	Blocks.Id.IRON: &"dig_ore",
+}
+
+## Руды: на них действует шанс двойной добычи.
+const ORES := [Blocks.Id.COAL, Blocks.Id.IRON]
+
+
+static func extra(block: int) -> Array:
+	return EXTRA.get(block, [])
+
+
+static func xp_action(block: int) -> StringName:
+	return XP.get(block, &"")
+
+
+static func is_ore(block: int) -> bool:
+	return block in ORES
+
 
 static func required_tier(block: int) -> int:
 	return DATA.get(block, {}).get(&"tier", -1)

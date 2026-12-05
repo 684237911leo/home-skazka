@@ -16,7 +16,8 @@ static func _tool_ok(block: int, stack: Variant) -> bool:
 
 
 ## Секунды на блок этим предметом (null — руками). -1 — так не выкопать.
-static func dig_time(block: int, stack: Variant) -> float:
+## skills ускоряет рубку (топорные блоки) и копание (кирочные блоки).
+static func dig_time(block: int, stack: Variant, skills: Skills = null) -> float:
 	var need := Mining.required_tier(block)
 	var base := Blocks.dig_time(block)
 	if need < 0 or base < 0.0:
@@ -25,27 +26,45 @@ static func dig_time(block: int, stack: Variant) -> float:
 	var tier := Items.tool_tier(stack.id) if matching else 0
 	if tier < need:
 		return -1.0
-	return base / (Items.tool_power(stack.id) if matching else 1.0)
+	var t := base / (Items.tool_power(stack.id) if matching else 1.0)
+	if skills != null:
+		match Mining.best_tool(block):
+			&"axe":
+				t /= skills.stat(&"chop_speed")
+			&"pickaxe":
+				t /= skills.stat(&"mine_speed")
+	return t
 
 
 ## Выкапывает блок предметом из слота (slot -1 — руками): добыча в рюкзак,
 ## износ подходящего инструмента. Мир не меняет — это делает WorldEdit.
-## {ok, drop, broke}. ok=false — копать нельзя или добыча не влезла.
-static func dig(backpack: Inventory, slot: int, block: int) -> Dictionary:
+## skills и rng (необязательны): опыт, доп. добыча, двойная руда, шанс не износить.
+## {ok, drop, extra, broke}. ok=false — копать нельзя или добыча не влезла.
+static func dig(backpack: Inventory, slot: int, block: int, skills: Skills = null, rng: RandomNumberGenerator = null) -> Dictionary:
 	var stack = backpack.slots[slot] if slot >= 0 else null
-	var res := {ok = false, drop = &"", broke = false}
+	var res := {ok = false, drop = &"", extra = [], broke = false}
 	if dig_time(block, stack) < 0.0:
 		return res
 	var drop := Mining.drop(block)
 	if drop != &"" and not backpack.can_add(drop, 1):
 		return res
-	if _tool_ok(block, stack):
+	if _tool_ok(block, stack) and not (skills != null and skills.roll(&"wear_save_chance", rng)):
 		stack.dur -= 1
 		if stack.dur <= 0:
 			backpack.slots[slot] = null
 			res.broke = true
 	if drop != &"":
 		backpack.add(drop, 1)
+		if Mining.is_ore(block) and skills != null and skills.roll(&"double_ore_chance", rng):
+			if backpack.add(drop, 1) == 0:
+				res.extra.append(drop)
+	if rng != null:
+		var mult := skills.stat(&"seed_mult") if skills != null else 1.0
+		for e in Mining.extra(block):
+			if rng.randf() < e[1] * mult and backpack.add(e[0], 1) == 0:
+				res.extra.append(e[0])
+	if skills != null:
+		skills.act(Mining.xp_action(block))
 	res.ok = true
 	res.drop = drop
 	return res

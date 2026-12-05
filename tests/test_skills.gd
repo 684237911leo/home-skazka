@@ -116,3 +116,118 @@ func test_act_gives_xp() -> String:
 	if s.xp[&"mining"] != 3:
 		return "руда дала %d" % s.xp[&"mining"]
 	return ""
+
+
+func _rng() -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = 12345
+	return r
+
+
+func test_mining_xp_from_dig() -> String:
+	var bp := Inventory.new(Inventory.BACKPACK)
+	bp.add(&"stone_pickaxe")
+	var s := Skills.new()
+	Tools.dig(bp, 0, Blocks.Id.IRON, s, _rng())
+	Tools.dig(bp, 0, Blocks.Id.STONE, s, _rng())
+	if s.xp[&"mining"] != 4:
+		return "опыт добычи %d" % s.xp[&"mining"]
+	return ""
+
+
+func test_mine_speed_perk_faster() -> String:
+	var bp := Inventory.new(4)
+	bp.add(&"stone_pickaxe")
+	var s := Skills.new()
+	var t0 := Tools.dig_time(Blocks.Id.STONE, bp.slots[0], s)
+	_to_level(s, &"mining", 10)
+	s.choose(&"mining", 10, &"mine_fast")
+	var t1 := Tools.dig_time(Blocks.Id.STONE, bp.slots[0], s)
+	if not t1 < t0 * 0.8:
+		return "перк не ускорил: %f -> %f" % [t0, t1]
+	if Tools.dig_time(Blocks.Id.DIRT, null, s) != Blocks.dig_time(Blocks.Id.DIRT):
+		return "кирочный перк ускорил землю"
+	return ""
+
+
+func test_double_ore_perk() -> String:
+	var s := Skills.new()
+	_to_level(s, &"mining", 10)
+	s.choose(&"mining", 10, &"mine_double")
+	var bp := Inventory.new(Inventory.BACKPACK)
+	bp.add(&"iron_pickaxe")
+	var rng := _rng()
+	for i in 100:
+		Tools.dig(bp, 0, Blocks.Id.COAL, s, rng)
+	var got := bp.count_of(&"coal")
+	if got <= 105 or got >= 140:
+		return "угля %d из 100 при шансе 0.2" % got
+	return ""
+
+
+func test_seed_drops_deterministic() -> String:
+	var a := Inventory.new(Inventory.BACKPACK)
+	var b := Inventory.new(Inventory.BACKPACK)
+	var ra := _rng()
+	var rb := _rng()
+	for i in 200:
+		Tools.dig(a, -1, Blocks.Id.GRASS, null, ra)
+		Tools.dig(b, -1, Blocks.Id.GRASS, null, rb)
+	if a.count_of(&"wheat_seeds") != b.count_of(&"wheat_seeds") or a.count_of(&"wheat_seeds") == 0:
+		return "семена %d / %d" % [a.count_of(&"wheat_seeds"), b.count_of(&"wheat_seeds")]
+	var s := Skills.new()
+	_to_level(s, &"chopping", 10)
+	s.choose(&"chopping", 10, &"chop_seeds")
+	var c := Inventory.new(Inventory.BACKPACK)
+	var rc := _rng()
+	for i in 200:
+		Tools.dig(c, -1, Blocks.Id.GRASS, s, rc)
+	if c.count_of(&"wheat_seeds") <= a.count_of(&"wheat_seeds"):
+		return "перк семян не помог"
+	return ""
+
+
+func test_wear_save_perk() -> String:
+	var s := Skills.new()
+	_to_level(s, &"smithing", 10)
+	s.choose(&"smithing", 10, &"smith_durable")
+	var bp := Inventory.new(Inventory.BACKPACK)
+	bp.add(&"iron_pickaxe")
+	var rng := _rng()
+	for i in 100:
+		Tools.dig(bp, 0, Blocks.Id.STONE, s, rng)
+	var worn: int = 250 - bp.slots[0].dur
+	if worn >= 90 or worn <= 50:
+		return "износ %d из 100" % worn
+	return ""
+
+
+func test_smith_xp_from_anvil() -> String:
+	var w := WorldData.new(30, 20, 1)
+	for x in 30:
+		w.set_block(Vector2i(x, 10), Blocks.Id.STONE)
+	var o := WorldObjects.new()
+	var anvil := o.place(w, &"anvil", Vector2i(5, 9), Rect2i(0, 0, 1, 1))
+	var bp := Inventory.new(Inventory.BACKPACK)
+	bp.add(&"iron_ingot", 3)
+	bp.add(&"stick", 2)
+	var s := Skills.new()
+	if not Crafting.craft(&"iron_pickaxe", bp, o, anvil, s, _rng()):
+		return "не скрафтилось"
+	if s.xp[&"smithing"] != 3:
+		return "опыт кузнеца %d" % s.xp[&"smithing"]
+	bp.add(&"log", 1)
+	Crafting.craft(&"planks", bp, null, -1, s, _rng())
+	if s.xp[&"building"] != 0:
+		return "опыт за крафт руками"
+	return ""
+
+
+func test_old_calls_still_work() -> String:
+	var bp := Inventory.new(4)
+	bp.add(&"wood_pickaxe")
+	if not Tools.dig(bp, 0, Blocks.Id.STONE).ok:
+		return "dig без навыков"
+	if Tools.dig(bp, -1, Blocks.Id.GRASS).extra.size() != 0:
+		return "без rng выпали семена"
+	return ""
