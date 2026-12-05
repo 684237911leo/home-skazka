@@ -9,8 +9,10 @@ const COAL_FROM := 110
 const IRON_FROM := 160
 const DEEP_FROM := 260
 ## Ровная площадка у центра карты: место старта и будущего портала.
+## На карте 1500 это колонки 730..770; на другой ширине — так же вокруг центра.
 const SPAWN_FROM := 730
 const SPAWN_TO := 770
+const SPAWN_HALF := 20
 ## На столько колонок рельеф плавно сходится к площадке.
 const SPAWN_BLEND := 24
 ## Деревья не ближе этого к площадке (с запасом на крону).
@@ -26,6 +28,12 @@ static func generate(seed: int, width := 1500, height := 400) -> WorldData:
 	_bedrock(w, seed)
 	_plant_trees(w, seed, surface)
 	return w
+
+
+## Колонки площадки старта [от, до] для карты этой ширины.
+static func spawn_range(width: int) -> Vector2i:
+	var c := width / 2
+	return Vector2i(maxi(0, c - SPAWN_HALF), mini(width - 1, c + SPAWN_HALF))
 
 
 ## Первый сверху твёрдый блок в колонке x. Если твёрдых нет, высота карты.
@@ -54,15 +62,16 @@ static func _surface_heights(seed: int, width: int) -> PackedInt32Array:
 	raw.resize(width)
 	for x in width:
 		raw[x] = mid + clampf(n.get_noise_1d(x) * 1.6, -1.0, 1.0) * amp
-	var spawn_y := roundf(raw[(SPAWN_FROM + SPAWN_TO) / 2])
+	var sp := spawn_range(width)
+	var spawn_y := roundf(raw[(sp.x + sp.y) / 2])
 	var out := PackedInt32Array()
 	out.resize(width)
 	for x in width:
 		var d := 0
-		if x < SPAWN_FROM:
-			d = SPAWN_FROM - x
-		elif x > SPAWN_TO:
-			d = x - SPAWN_TO
+		if x < sp.x:
+			d = sp.x - x
+		elif x > sp.y:
+			d = x - sp.y
 		var t := clampf(float(d) / SPAWN_BLEND, 0.0, 1.0)
 		t = t * t * (3.0 - 2.0 * t)
 		var y := lerpf(spawn_y, raw[x], t)
@@ -145,9 +154,10 @@ static func _plant_trees(w: WorldData, seed: int, surface: PackedInt32Array) -> 
 	rng.seed = hash([seed, 9])
 	# Лес там, где шум выше нуля; между лесами луг с редкими деревьями.
 	var forest := _noise(seed, 10, 0.008, 2)
+	var sp := spawn_range(w.width)
 	var x := rng.randi_range(2, 8)
 	while x < w.width - 3:
-		if x < SPAWN_FROM - TREE_CLEAR or x > SPAWN_TO + TREE_CLEAR:
+		if x < sp.x - TREE_CLEAR or x > sp.y + TREE_CLEAR:
 			var flat := absi(surface[x - 1] - surface[x]) <= 1 and absi(surface[x + 1] - surface[x]) <= 1
 			if flat:
 				_tree(w, rng, x, surface[x])
