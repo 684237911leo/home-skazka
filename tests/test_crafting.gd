@@ -156,6 +156,12 @@ func test_every_recipe_reachable() -> String:
 		var d := Mining.drop(b)
 		if d != &"":
 			obtainable[d] = true
+		for e in Mining.extra(b):
+			obtainable[e[0]] = true
+	# Дикие растения дают свой урожай; посаженное семя даёт урожай.
+	for t in Plants.WILD_SURFACE.keys() + Plants.WILD_CAVE.keys():
+		for y in Plants.get_data(t).crop:
+			obtainable[y[0]] = true
 	var changed := true
 	while changed:
 		changed = false
@@ -168,6 +174,12 @@ func test_every_recipe_reachable() -> String:
 			if ok:
 				obtainable[r.output] = true
 				changed = true
+		for t in Plants.DATA:
+			if obtainable.has(Plants.DATA[t].seed):
+				for y in Plants.DATA[t].crop:
+					if not obtainable.has(y[0]):
+						obtainable[y[0]] = true
+						changed = true
 	for r in Recipes.LIST:
 		if not obtainable.has(r.output):
 			return "не получить %s" % r.output
