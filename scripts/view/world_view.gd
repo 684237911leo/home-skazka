@@ -9,17 +9,30 @@ const CHUNK_PX := TILE * CHUNK
 ## Фоновая стена из камня глубже стольких клеток под исходной поверхностью.
 const BACK_STONE_DEPTH := 6
 
+## Рисунки блоков — атласы художника (tools/art/blocks_terrain.py), автотайл 47-blob.
+const Blob := preload("res://scripts/view/blob47.gd")
+const BLOCK_DIR := "res://assets/sprites/blocks/"
+## Атласы 47-blob: имя файла -> номер источника в TileSet.
+const ART_SOURCES := {"grass": 10, "dirt": 11, "stone": 12, "sand": 13, "planks": 14, "cave_wall": 15}
+const ORE_SOURCE := 16
+## Какой атлас рисует блок. Руда — камень плюс слой самородков (строка ORE_ROW).
+const BLOCK_ART := {
+	Blocks.Id.GRASS: "grass", Blocks.Id.DIRT: "dirt", Blocks.Id.STONE: "stone",
+	Blocks.Id.COAL: "stone", Blocks.Id.IRON: "stone",
+}
+const ORE_ROW := {Blocks.Id.COAL: 0, Blocks.Id.IRON: 1}
+const ORE_VARIANTS := 4
+
 var world: WorldData
+## Коллизия твёрдых блоков (сам не виден, рисует _blocks).
 var _front: TileMapLayer
+var _blocks: TileMapLayer
 var _back: TileMapLayer
-var _shadow: TileMapLayer
 var _edges: TileMapLayer
 var _deco: TileMapLayer
-var _overhang: TileMapLayer
 var _leaves: TileMapLayer
 var _props: TileMapLayer
 var _ore: TileMapLayer
-var _cap: TileMapLayer
 var _shade: TileMapLayer
 ## Слабое свечение руды: копия рудного слоя в своём слое холста, где нет затемнения глубины.
 var _ore_glow: TileMapLayer
@@ -51,13 +64,12 @@ func setup(w: WorldData) -> void:
 		var ts := _make_tileset()
 		# порядок слоёв = порядок отрисовки
 		_back = _layer(ts, false)
-		_shadow = _layer(ts, false)
 		_front = _layer(ts, true)
+		_front.self_modulate = Color(1, 1, 1, 0)
+		_blocks = _layer(ts, false)
 		_shade = _layer(ts, false)
 		_ore = _layer(ts, false)
-		_cap = _layer(ts, false)
 		_edges = _layer(ts, false)
-		_overhang = _layer(ts, false)
 		_deco = _layer(ts, false)
 		_props = _layer(ts, false)
 		_leaves = _layer(ts, false)
@@ -74,8 +86,9 @@ func setup(w: WorldData) -> void:
 		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		_ore_glow.material = mat
 		glow_canvas.add_child(_ore_glow)
+		var cracks: Image = (load(BLOCK_DIR + "cracks.png") as Texture2D).get_image()
 		for i in 4:
-			_cracks.append(ImageTexture.create_from_image(PixelArt.make_crack_image(i)))
+			_cracks.append(ImageTexture.create_from_image(cracks.get_region(Rect2i(i * TILE, 0, TILE, TILE))))
 	_place_edge_walls()
 	_surface.resize(w.width)
 	for x in w.width:
@@ -227,7 +240,7 @@ func _unload_chunk(ch: Vector2i) -> void:
 	for y in range(y0, y0 + CHUNK):
 		for x in range(x0, x0 + CHUNK):
 			var c := Vector2i(x, y)
-			for l in [_front, _back, _shadow, _edges, _deco, _overhang, _leaves, _props, _ore, _cap, _shade, _ore_glow]:
+			for l in [_front, _blocks, _back, _edges, _deco, _leaves, _props, _ore, _shade, _ore_glow]:
 				l.erase_cell(c)
 
 
@@ -249,11 +262,7 @@ func _build_tree(b: Vector2i) -> void:
 	var info := TreeArt.collect(world, b)
 	if info.is_empty() or (info["leaves"] as Array).is_empty():
 		return  # голый столб из брёвен остаётся блоками
-	var r := TreeArt.render(info, world.seed)
-	var sp := Sprite2D.new()
-	sp.texture = ImageTexture.create_from_image(r["image"])
-	sp.centered = false
-	sp.position = r["origin"]
+	var sp := TreeArt.build(info, world.seed)
 	_tree_layer.add_child(sp)
 	_trees[b] = {"sprite": sp, "info": info}
 	for q in info["trunk"] + info["leaves"]:
@@ -278,40 +287,31 @@ func _remove_tree(b: Vector2i, redraw: bool) -> void:
 
 func _draw_cell(c: Vector2i) -> void:
 	var id := world.get_block(c)
-	# Сам блок (у земли, камня и дёрна три рисунка вперемешку).
-	if id == Blocks.Id.AIR or id == Blocks.Id.LEAVES:
-		_front.erase_cell(c)
-	elif id == Blocks.Id.WOOD and _tree_cells.has(c):
-		# ствол рисует дерево (брёвна не твёрдые, коллизии у них нет)
-		_front.erase_cell(c)
+	var art: String = BLOCK_ART.get(id, "")
+	# Коллизия — у всех твёрдых; рисунок — атлас художника или старый атлас.
+	if Blocks.is_solid(id):
+		_front.set_cell(c, 0, Vector2i(id, PixelArt.ROW_BLOCKS))
 	else:
-		_front.set_cell(c, _src_for(id), _front_coords(c, id))
-	if id == Blocks.Id.COAL or id == Blocks.Id.IRON:
-		var oc := Vector2i((0 if id == Blocks.Id.COAL else 3) + _hash(c) % 3, PixelArt.ROW_ORE)
-		_ore.set_cell(c, 0, oc)
-		_ore_glow.set_cell(c, 0, oc)
+		_front.erase_cell(c)
+	if id == Blocks.Id.AIR or id == Blocks.Id.LEAVES or (id == Blocks.Id.WOOD and _tree_cells.has(c)):
+		# ствол дерева рисует само дерево (брёвна не твёрдые, коллизии у них нет)
+		_blocks.erase_cell(c)
+	elif art != "":
+		_blocks.set_cell(c, ART_SOURCES[art], Blob.coords(c, _blob_mask(c)))
+	else:
+		_blocks.set_cell(c, _src_for(id), _front_coords(c, id))
+	if ORE_ROW.has(id):
+		var oc := Vector2i(_hash(c) % ORE_VARIANTS, ORE_ROW[id])
+		_ore.set_cell(c, ORE_SOURCE, oc)
+		_ore_glow.set_cell(c, ORE_SOURCE, oc)
 	else:
 		_ore.erase_cell(c)
 		_ore_glow.erase_cell(c)
-	if id == Blocks.Id.GRASS:
-		_cap.set_cell(c, 0, Vector2i(_hash(c) % PixelArt.CAP_VARIANTS, PixelArt.ROW_CAP))
-	else:
-		_cap.erase_cell(c)
-	# Края, открытые в пустоту. У дёрна сверху травинки, а не обводка.
+	# Края в пустоту — только у блоков без атласа художника (у атласа грани свои).
 	var edge := 0
-	if id != Blocks.Id.AIR and id != Blocks.Id.LEAVES and not _tree_cells.has(c):
+	if art == "" and id != Blocks.Id.AIR and id != Blocks.Id.LEAVES and not _tree_cells.has(c):
 		edge = _open_mask(c, id)
-		if id == Blocks.Id.GRASS:
-			edge &= ~PixelArt.EDGE_UP
 	_set_or_erase(_edges, c, edge, PixelArt.ROW_EDGES)
-	# бахрома дёрна свисает с уступа наружу — рисуется в пустой клетке рядом
-	var hang := 0
-	if not Blocks.is_solid(id):
-		if world.get_block(c + Vector2i.LEFT) == Blocks.Id.GRASS:
-			hang |= PixelArt.EDGE_LEFT
-		if world.get_block(c + Vector2i.RIGHT) == Blocks.Id.GRASS:
-			hang |= PixelArt.EDGE_RIGHT
-	_set_or_erase(_overhang, c, hang, PixelArt.ROW_OVERHANG)
 	# Крона: листва и ствол внутри кроны рисуются крупными пушистыми шарами.
 	var leafy := id == Blocks.Id.LEAVES
 	if id == Blocks.Id.WOOD:
@@ -324,28 +324,19 @@ func _draw_cell(c: Vector2i) -> void:
 	# Фоновая стена ниже исходной поверхности, где блок её не закрывает.
 	var see_back := id == Blocks.Id.AIR or id == Blocks.Id.LEAVES or id == Blocks.Id.WOOD
 	if see_back and c.y > _surface[c.x]:
-		_back.set_cell(c, BACK_SOURCE, Vector2i(_back_kind(c) * PixelArt.TERRAIN + posmod(c.x, PixelArt.TERRAIN), posmod(c.y, PixelArt.TERRAIN)))
-		_set_or_erase(_shadow, c, _solid_mask(c), PixelArt.ROW_SHADOW)
+		# стена пещеры: маска — твёрдые соседи перед стеной, от них на неё падает тень
+		_back.set_cell(c, ART_SOURCES["cave_wall"], Blob.coords(c, _blob_mask(c)))
 	else:
 		_back.erase_cell(c)
-		_shadow.erase_cell(c)
-	# Травинки, цветы, кусты и камни над дёрном (только украшение, не блоки).
+	# Травинки, цветы, кусты и грибы над дёрном (спрайты художника, только украшение).
 	_props.erase_cell(c)
-	if id == Blocks.Id.AIR and world.get_block(c + Vector2i.DOWN) == Blocks.Id.GRASS:
-		var r := _hash(c) % 100
-		var prop := _prop_for(c, r)
-		if prop >= 0:
-			_props.set_cell(c, PROP_SOURCE, Vector2i(prop, 0))
-		if r < 16:
-			_deco.set_cell(c, 0, Vector2i(5 + r % 5, PixelArt.ROW_DECO))
-			return
-		if r < 90:
-			_deco.set_cell(c, 0, Vector2i(r % 5, PixelArt.ROW_DECO))
-			return
 	_deco.erase_cell(c)
+	if id == Blocks.Id.AIR and world.get_block(c + Vector2i.DOWN) == Blocks.Id.GRASS:
+		var k := _small_for(c)
+		if k >= 0:
+			_props.set_cell(c, SMALL_SOURCE + k, Vector2i.ZERO)
 
 
-const PROP_SOURCE := 2
 const TERRAIN_SOURCE := 3
 const BACK_SOURCE := 4
 ## Насколько далеко от пустоты темнеет толща блоков.
@@ -414,25 +405,40 @@ func _update_shade(r: Rect2i) -> void:
 				_shade.set_cell(c, 0, Vector2i(k, PixelArt.ROW_SHADE))
 
 
-## Крупное украшение для клетки над дёрном или -1. Не ставится вплотную к другому.
-func _prop_for(c: Vector2i, r: int) -> int:
+## Мелкие растения художника: имя файла и есть ли кадры покачивания (_sway1/_sway2).
+const SMALL_DIR := "res://assets/sprites/plants/small/"
+const SMALL := [
+	["grass_1", true], ["grass_2", true], ["grass_3", true], ["grass_4", true], ["grass_5", true], ["grass_6", true],
+	["flower_red", true], ["flower_yellow", true], ["flower_white", true], ["flower_purple", true],
+	["bush_small", false], ["bush_wide", false], ["berry_bush_full", false],
+	["mushroom_red", false], ["mushroom_brown", false], ["mushroom_red_group", false], ["mushroom_brown_group", false],
+]
+const SMALL_SOURCE := 20
+const SWAY_FRAME := 0.45
+
+
+## Какое мелкое растение стоит в клетке над дёрном: индекс в SMALL или -1.
+func _small_for(c: Vector2i) -> int:
 	var h := _hash(c + Vector2i(31, 7)) % 100
-	if h >= 22:
-		return -1
-	# у левого соседа уже есть крупное — пропускаем, чтобы не слипались
-	var left := c + Vector2i.LEFT
-	if world.get_block(left) == Blocks.Id.AIR and world.get_block(left + Vector2i.DOWN) == Blocks.Id.GRASS \
-			and _hash(left + Vector2i(31, 7)) % 100 < 22:
-		return -1
-	if h < 8:
-		return PixelArt.Prop.BUSH
+	var v := _hash(c + Vector2i(5, 3))
 	if h < 12:
-		return PixelArt.Prop.BUSH_FLOWERS
-	if h < 16:
-		return PixelArt.Prop.BUSH_SMALL
-	if h < 19:
-		return PixelArt.Prop.BOULDER
-	return PixelArt.Prop.MUSHROOM
+		# крупное: не вплотную к крупному слева
+		var left := c + Vector2i.LEFT
+		if world.get_block(left) == Blocks.Id.AIR and world.get_block(left + Vector2i.DOWN) == Blocks.Id.GRASS \
+				and _hash(left + Vector2i(31, 7)) % 100 < 12:
+			return 6 + v % 6  # рядом с кустом — цветок или трава
+		if h < 7:
+			var right := c + Vector2i.RIGHT
+			var wide_ok := world.get_block(right) == Blocks.Id.AIR and world.get_block(left) == Blocks.Id.AIR
+			return 11 if wide_ok and v % 2 == 0 else 10
+		if h < 9:
+			return 12
+		return 13 + v % 4
+	if h < 26:
+		return 6 + v % 4
+	if h < 75:
+		return v % 6
+	return -1
 
 
 func _hash(c: Vector2i) -> int:
@@ -463,6 +469,16 @@ func _open_mask(c: Vector2i, id: int) -> int:
 		var n := world.get_block(c + d[0])
 		var open: bool = n == Blocks.Id.AIR if id == Blocks.Id.LEAVES else n != id and not Blocks.is_solid(n)
 		if open:
+			m |= d[1]
+	return m
+
+
+## Маска 47-blob: какие из 8 соседей твёрдые (за краем карты — твёрдо).
+func _blob_mask(c: Vector2i) -> int:
+	var m := 0
+	for d in Blob.DIRS:
+		var n: Vector2i = c + d[0]
+		if not world.in_bounds(n) or Blocks.is_solid(world.get_block(n)):
 			m |= d[1]
 	return m
 
@@ -549,6 +565,22 @@ func _make_tileset() -> TileSet:
 	for y in PixelArt.TERRAIN:
 		for x in PixelArt.TERRAIN * PixelArt.Back.size():
 			back.create_tile(Vector2i(x, y))
+	# Атласы блоков художника: 64 места в поле 8×8 × 47 масок, без коллизии.
+	for art: String in ART_SOURCES:
+		var a := TileSetAtlasSource.new()
+		a.texture = load(BLOCK_DIR + art + ".png")
+		a.texture_region_size = Vector2i(TILE, TILE)
+		ts.add_source(a, ART_SOURCES[art])
+		for y in Blob.ROWS:
+			for x in Blob.COLS:
+				a.create_tile(Vector2i(x, y))
+	var ores := TileSetAtlasSource.new()
+	ores.texture = load(BLOCK_DIR + "ores.png")
+	ores.texture_region_size = Vector2i(TILE, TILE)
+	ts.add_source(ores, ORE_SOURCE)
+	for y in 5:
+		for x in ORE_VARIANTS:
+			ores.create_tile(Vector2i(x, y))
 	# Листва 32×32: картинка больше клетки и рисуется по её центру.
 	var leaves := TileSetAtlasSource.new()
 	leaves.texture = ImageTexture.create_from_image(PixelArt.make_leaf_atlas())
@@ -557,12 +589,34 @@ func _make_tileset() -> TileSet:
 	for v in PixelArt.LEAF_VARIANTS:
 		for m in 16:
 			leaves.create_tile(Vector2i(m, v))
-	var props := TileSetAtlasSource.new()
-	props.texture = ImageTexture.create_from_image(PixelArt.make_prop_atlas())
-	props.texture_region_size = Vector2i(PixelArt.PROP_SIZE, PixelArt.PROP_SIZE)
-	ts.add_source(props, PROP_SOURCE)
-	for k in PixelArt.Prop.size():
-		props.create_tile(Vector2i(k, 0))
+	# Мелкие растения: по источнику на спрайт, покачивание — анимация тайла
+	# (кадры: основной, sway1, основной, sway2) со случайным стартом.
+	for k in SMALL.size():
+		var name: String = SMALL[k][0]
+		var img: Image = (load(SMALL_DIR + name + ".png") as Texture2D).get_image()
+		var frames: Array[Image] = [img]
+		if SMALL[k][1]:
+			var s1: Image = (load(SMALL_DIR + name + "_sway1.png") as Texture2D).get_image()
+			var s2: Image = (load(SMALL_DIR + name + "_sway2.png") as Texture2D).get_image()
+			frames = [img, s1, img, s2]
+		var fw := img.get_width()
+		var fh := img.get_height()
+		var strip := Image.create(fw * frames.size(), fh, false, Image.FORMAT_RGBA8)
+		for f in frames.size():
+			var fr := frames[f]
+			fr.convert(Image.FORMAT_RGBA8)
+			strip.blit_rect(fr, Rect2i(0, 0, fw, fh), Vector2i(f * fw, 0))
+		var a := TileSetAtlasSource.new()
+		a.texture = ImageTexture.create_from_image(strip)
+		a.texture_region_size = Vector2i(TILE, TILE)
+		ts.add_source(a, SMALL_SOURCE + k)
+		a.create_tile(Vector2i.ZERO, Vector2i(fw / TILE, fh / TILE))
+		if frames.size() > 1:
+			a.set_tile_animation_columns(Vector2i.ZERO, frames.size())
+			a.set_tile_animation_frames_count(Vector2i.ZERO, frames.size())
+			a.set_tile_animation_mode(Vector2i.ZERO, TileSetAtlasSource.TILE_ANIMATION_MODE_RANDOM_START_TIMES)
+			for f in frames.size():
+				a.set_tile_animation_frame_duration(Vector2i.ZERO, f, SWAY_FRAME * (1.6 if f % 2 == 0 else 1.0))
 	return ts
 
 
