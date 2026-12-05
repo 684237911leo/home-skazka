@@ -199,13 +199,14 @@ func _draw() -> void:
 	var mr := _mode_rect()
 	var dig := mode == Mode.DIG
 	draw_style_box(PixelUI.frame_style(PixelUI.GOLD if dig else PixelUI.SLATE), mr)
-	_tex_centered(PixelUI.icon_texture("pick" if dig else "brick"), mr.get_center(), mr.size.y - 36.0)
+	_tex_centered(PixelUI.icon_texture("pick" if dig else "build"), mr.get_center(), mr.size.y - 32.0)
 	# блоки
 	for i in PLACEABLE.size():
 		var r := _block_rect(i)
 		var sel: bool = mode == Mode.PLACE and selected_block == PLACEABLE[i]
 		draw_style_box(PixelUI.frame_style(PixelUI.GOLD if sel else PixelUI.SLATE), r)
-		draw_texture_rect(PixelArt.block_texture(PLACEABLE[i]), r.grow(-24), false)
+		var icon: String = {Blocks.Id.DIRT: "dirt", Blocks.Id.STONE: "stone", Blocks.Id.WOOD: "wood"}[PLACEABLE[i]]
+		draw_texture_rect(PixelUI.icon_texture(icon), r.grow(-16), false)
 
 
 func _tex_centered(t: Texture2D, center: Vector2, side: float, mod := Color.WHITE) -> void:

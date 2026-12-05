@@ -754,72 +754,18 @@ static func make_prop_atlas() -> Image:
 	return img
 
 
+## Украшение из нарисованного листа assets/sprites/props.png (tools/art/props.py).
 static func make_prop_image(kind: int) -> Image:
-	var img := Image.create(PROP_SIZE, PROP_SIZE, false, Image.FORMAT_RGBA8)
-	var rng := _rng(7000 + kind)
-	match kind:
-		Prop.BUSH, Prop.BUSH_FLOWERS, Prop.BUSH_SMALL:
-			var big := kind != Prop.BUSH_SMALL
-			var balls := []
-			var n := 9 if big else 4
-			for i in n:
-				var x := rng.randf_range(7, 25) if big else rng.randf_range(11, 21)
-				var r := rng.randf_range(4.0, 6.5) if big else rng.randf_range(3.5, 5.0)
-				var lift := rng.randf_range(0.9, 2.4) if big else rng.randf_range(0.8, 1.6)
-				balls.append([Vector2(x, 24.5 - r * lift), r])
-			balls.sort_custom(func(a, b): return a[0].y < b[0].y)
-			for b in balls:
-				_ball(img, b[0], b[1], LEAF, 24)
-			for i in 14:  # листочки
-				var q := Vector2i(rng.randi_range(4, 27), rng.randi_range(6, 23))
-				if img.get_pixel(q.x, q.y).a > 0.0:
-					img.set_pixel(q.x, q.y, LEAF[4] if i % 2 == 0 else LEAF[1])
-			_outline_img(img, LEAF[0])
-			if kind == Prop.BUSH_FLOWERS:
-				for i in 5:
-					var q := Vector2i(rng.randi_range(9, 22), rng.randi_range(12, 21))
-					if img.get_pixel(q.x, q.y).a > 0.0:
-						var col: Color = [Color("f07ab8"), Color("e03a4a"), Color("f6c33a")][i % 3]
-						img.set_pixel(q.x, q.y, col)
-						img.set_pixel(q.x + 1, q.y, col.darkened(0.3))
-						img.set_pixel(q.x, q.y - 1, col.lightened(0.3))
-		Prop.BOULDER:
-			var pal := STONE
-			for y in range(12, 25):
-				for x in range(7, 26):
-					var p := Vector2(x + 0.5, y + 0.5)
-					var v := (p - Vector2(16, 24)) / Vector2(9, 11)
-					if v.length() > 1.0:
-						continue
-					var lit := -(p - Vector2(14, 17)).normalized().dot(Vector2(1, 1).normalized())
-					var t := 2.0 + (1.2 if lit > 0.35 else (-0.9 if lit < -0.4 else 0.0))
-					img.set_pixel(x, y, _pal(pal, t))
-			for i in 3:  # трещинки и мох
-				var q := Vector2i(rng.randi_range(11, 21), rng.randi_range(16, 22))
-				img.set_pixel(q.x, q.y, pal[0])
-				img.set_pixel(q.x + 1, q.y + 1, pal[0])
-			for x in range(10, 19):
-				if rng.randf() < 0.7:
-					img.set_pixel(x, 13 + absi(x - 14) / 2, GRASS[2])
-			_outline_img(img, OUTLINE)
-		Prop.MUSHROOM:
-			for y in range(18, 25):
-				for x in range(14, 18):
-					img.set_pixel(x, y, Color("f2e6d0") if x < 17 else Color("c8b89c"))
-			for y in range(12, 19):
-				for x in range(10, 22):
-					var v := Vector2(x + 0.5 - 16, (y + 0.5 - 18) * 1.6)
-					if v.length() <= 6.2 and y < 18:
-						var c := Color("d8303c")
-						if v.x < -1 and y < 15:
-							c = Color("f05a5a")
-						if v.x > 3 or y == 17:
-							c = Color("9c1c2c")
-						img.set_pixel(x, y, c)
-			for q in [Vector2i(13, 14), Vector2i(17, 13), Vector2i(19, 16), Vector2i(15, 16)]:
-				img.set_pixel(q.x, q.y, Color("fff4e8"))
-			_outline_img(img, OUTLINE)
-	return img
+	return _sheet_cell("res://assets/sprites/props.png", kind, PROP_SIZE)
+
+
+## Кадр index квадратного размера size из листа PNG.
+static func _sheet_cell(path: String, index: int, size: int) -> Image:
+	if not _cache.has(path):
+		var img := (load(path) as Texture2D).get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		_cache[path] = img
+	return (_cache[path] as Image).get_region(Rect2i(index * size, 0, size, size))
 
 
 ## Шар: свет сверху-слева, тень снизу-справа; не ниже строки floor_y.
@@ -859,41 +805,9 @@ static func _outline_img(img: Image, col: Color) -> void:
 
 ## 0–4: пучки травы разной высоты, 5–9: цветы (красный, жёлтый, розовый, сиреневый, белый).
 ## Стоят на клетке над травой, низ картинки касается дёрна.
+## Пучки травы (0–4) и цветы (5–9) из листа assets/sprites/deco.png.
 static func make_deco_image(kind: int) -> Image:
-	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-	var rng := _rng(3000 + kind)
-	var blades := 7 if kind < 5 else 4
-	var tall := 3 + (kind % 5) if kind < 5 else 4
-	for i in blades:
-		var x := rng.randi_range(0, 15)
-		var h := rng.randi_range(2, tall + 1)
-		var lean := rng.randi_range(-1, 1)
-		for k in h:
-			var px := clampi(x + (lean if k >= h - 2 and h > 2 else 0), 0, 15)
-			var c: Color = GRASS[2] if k < h / 2 else GRASS[3]
-			if k == h - 1:
-				c = GRASS[4]
-			img.set_pixel(px, SIZE - 1 - k, c)
-		img.set_pixel(x, SIZE - 1, GRASS[1])
-	if kind >= 5:
-		var petals := [Color("e03a4a"), Color("f6c33a"), Color("f07ab8"), Color("a070e0"), Color("f4f0e8")]
-		var dark := [Color("8c1c30"), Color("b07a14"), Color("a83c7c"), Color("5c3a9a"), Color("b0aca8")]
-		var petal: Color = petals[kind - 5]
-		var shade: Color = dark[kind - 5]
-		var cx := 6 + rng.randi_range(0, 3)
-		var stem := rng.randi_range(5, 8)
-		for k in stem:
-			img.set_pixel(cx, SIZE - 1 - k, GRASS[1] if k % 3 else GRASS[2])
-		img.set_pixel(cx + 1, SIZE - 3, GRASS[3])
-		img.set_pixel(cx + 2, SIZE - 4, GRASS[3])
-		var top := SIZE - 1 - stem
-		for d in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
-			img.set_pixel(cx + d.x, top + d.y, petal)
-		for d in [Vector2i(1, 1), Vector2i(-1, 1)]:
-			img.set_pixel(cx + d.x, top + d.y, shade)
-		img.set_pixel(cx - 1, top - 1, petal.lightened(0.3))
-		img.set_pixel(cx, top, Color("ffe680") if kind != 6 else Color("c0601a"))
-	return img
+	return _sheet_cell("res://assets/sprites/deco.png", kind, SIZE)
 
 
 ## Трещины поверх копаемого блока, stage 0..3.

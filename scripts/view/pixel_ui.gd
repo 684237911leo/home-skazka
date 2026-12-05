@@ -104,72 +104,22 @@ static func ring_texture(d: int) -> ImageTexture:
 	return tex
 
 
-## Значки 12×12 по символьным картам.
-const ICONS := {
-	"pick": [
-		"...aaaaa....",
-		"..abbbbba...",
-		".abccccdba..",
-		"abca...adba.",
-		"aba.....aba.",
-		"aa...ee..aa.",
-		".....ee.....",
-		"....ee......",
-		"...ee.......",
-		"..ee........",
-		".ee.........",
-		".e..........",
-	],
-	"brick": [
-		"............",
-		".aaaaaaaaaa.",
-		".affgfffgfa.",
-		".agggagggga.",
-		".aaaaaaaaaa.",
-		".afgfffgffa.",
-		".aggaggggga.",
-		".aaaaaaaaaa.",
-		"......hh....",
-		".....hhhh...",
-		"......hh....",
-		"............",
-	],
-	"up": [
-		".....aa.....",
-		"....awwa....",
-		"...awwwwa...",
-		"..awwwwwwa..",
-		".awwwwwwwwa.",
-		"aaaawwwwaaaa",
-		"...awwwwa...",
-		"...awwwwa...",
-		"...awwwwa...",
-		"...awwwwa...",
-		"...aaaaaa...",
-		"............",
-	],
-}
-const ICON_COLORS := {
-	"a": Color("1a1220"), "b": Color("c8ccd8"), "c": Color("8a90a8"), "d": Color("5a6078"),
-	"e": Color("a06a3a"), "f": Color("c86a44"), "g": Color("8e4428"), "h": Color("ffe08a"),
-	"w": Color("ffffff"),
-}
+
+## Порядок значков в assets/sprites/icons.png (tools/art/icons.py).
+const ICON_ORDER := ["pick", "build", "up", "dirt", "stone", "wood"]
 
 
-static func icon_texture(name: String) -> ImageTexture:
+static func icon_texture(name: String) -> Texture2D:
 	var key := "icon" + name
 	if _cache.has(key):
 		return _cache[key]
-	var rows: Array = ICONS[name]
-	var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
-	for y in rows.size():
-		var row: String = rows[y]
-		for x in row.length():
-			if row[x] != ".":
-				img.set_pixel(x, y, ICON_COLORS[row[x]])
-	var tex := ImageTexture.create_from_image(img)
-	_cache[key] = tex
-	return tex
+	if name == "brick":
+		name = "build"
+	var a := AtlasTexture.new()
+	a.atlas = load("res://assets/sprites/icons.png")
+	a.region = Rect2(ICON_ORDER.find(name) * 16, 0, 16, 16)
+	_cache[key] = a
+	return a
 
 
 static func _scaled(img: Image) -> Image:

@@ -199,6 +199,36 @@ static func _pick_centers(pts: Array[Vector2], k: int) -> Array[Vector2]:
 	return out
 
 
+static var _stamp_cache: Array = []
+
+
+## Пучки листвы из PNG: карты тонов 1–6 (0 — пусто) по цветам TREE_LEAF.
+static func _stamps() -> Array:
+	if not _stamp_cache.is_empty():
+		return _stamp_cache
+	var img := (load("res://assets/sprites/leaf_clumps.png") as Texture2D).get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	var n := img.get_width() / 12
+	for i in n:
+		var rows: Array = []
+		for y in 10:
+			var row := PackedInt32Array()
+			for x in 12:
+				var c := img.get_pixel(i * 12 + x, y)
+				var t := 0
+				if c.a > 0.5:
+					var best := INF
+					for k in range(1, TREE_LEAF.size()):
+						var d := Vector3(c.r, c.g, c.b).distance_to(Vector3(TREE_LEAF[k].r, TREE_LEAF[k].g, TREE_LEAF[k].b))
+						if d < best:
+							best = d
+							t = k
+				row.append(t)
+			rows.append(row)
+		_stamp_cache.append(rows)
+	return _stamp_cache
+
+
 ## Силуэт кластера: круг с волнистым краем, только рядом с живой листвой.
 static func _cluster_mask(crown: PackedByteArray, W: int, H: int, c: Vector2, r: float,
 		near: PackedByteArray, rng: RandomNumberGenerator, id: int) -> void:
@@ -230,10 +260,10 @@ static func _clumps(img: Image, kind: PackedByteArray, W: int, H: int, crown: Pa
 	var half := maxf(Vector2(hi - lo).length() / 2.0, 1.0)
 	var light_dir := Vector2(-0.6, -1.0).normalized()
 	var spots: Array[Vector3] = []  # x, y, радиус
-	var step := 5
-	for gy in range(lo.y, hi.y + 1, step - 1):
+	var step := 7
+	for gy in range(lo.y, hi.y + 1, step - 2):
 		for gx in range(lo.x - 2, hi.x + 3, step):
-			var x := gx + rng.randi_range(-1, 1) + (2 if (gy / (step - 1)) % 2 == 1 else 0)
+			var x := gx + rng.randi_range(-1, 1) + (3 if (gy / (step - 2)) % 2 == 1 else 0)
 			var y := gy + rng.randi_range(-1, 1)
 			if x < 0 or y < 0 or x >= W or y >= H or crown[y * W + x] == 0:
 				continue
@@ -241,7 +271,6 @@ static func _clumps(img: Image, kind: PackedByteArray, W: int, H: int, crown: Pa
 	spots.sort_custom(func(a, b): return a.y < b.y)
 	for sp in spots:
 		var c := Vector2(sp.x, sp.y)
-		var r := sp.z
 		var k: int = crown[int(c.y) * W + int(c.x)] - 1
 		var g_all := (c - mid).dot(light_dir) / half
 		var g_own := (c - centers[k]).dot(light_dir) / radius[k]
@@ -255,24 +284,24 @@ static func _clumps(img: Image, kind: PackedByteArray, W: int, H: int, crown: Pa
 		var base := 2.9 + g * 1.4 - depth * 0.5
 		var under := clampf((c.y - (hi.y - 14.0)) / 14.0, 0.0, 1.0)
 		base -= under * 1.0  # низ кроны в тени
-		for y in range(int(c.y - r) - 1, int(c.y + r) + 2):
-			for x in range(int(c.x - r) - 1, int(c.x + r) + 2):
+		# нарисованный пучок листвы (assets/sprites/leaf_clumps.png), тон сдвинут светом
+		var stamp: Array = _stamps()[rng.randi() % _stamps().size()]
+		var shift := int(round(base - 4.0))
+		var sh := stamp.size()
+		var sw: int = (stamp[0] as PackedInt32Array).size()
+		var ox := int(c.x) - sw / 2
+		var oy := int(c.y) - sh / 2
+		for sy in sh:
+			var row: PackedInt32Array = stamp[sy]
+			for sx in sw:
+				var t := row[sx]
+				if t == 0:
+					continue
+				var x := ox + sx
+				var y := oy + sy
 				if x < 0 or y < 0 or x >= W or y >= H:
 					continue
-				var v := Vector2(x + 0.5, y + 0.5) - c
-				var d := v.length()
-				if d > r:
-					continue
-				var dir := v / maxf(d, 0.001)
-				var lit := dir.dot(light_dir)
-				var t := base
-				if d > r * 0.45:
-					t += lit * 1.1
-				if d > r - 1.1 and lit < 0.2:
-					t = minf(t, base - 1.2)  # тёмная кромка снизу
-				if d < r * 0.5 and lit > 0.0 and (x + y) % 3 == 0:
-					t += 0.6  # блик листочка
-				img.set_pixel(x, y, TREE_LEAF[clampi(int(round(t)), 0, TREE_LEAF.size() - 1)])
+				img.set_pixel(x, y, TREE_LEAF[clampi(t + shift, 1, TREE_LEAF.size() - 1)])
 				kind[y * W + x] = 2
 
 

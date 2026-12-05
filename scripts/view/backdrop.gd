@@ -264,8 +264,38 @@ static func make_forest(seed: int, salt: int, pal: Array, near: float) -> Image:
 		_forest_pine(img, pn[0], pn[1], pn[2], pal)
 	balls.sort_custom(func(a, b): return a[0].y < b[0].y)
 	for b in balls:
-		_leaf_ball(img, b[0], b[1], pal)
+		_stamp_ball(img, b[0], b[1], pal, rng)
 	return img
+
+
+## Крона из нарисованных пучков листвы (те же, что у деревьев переднего плана),
+## перекрашенных в палитру слоя: свет сверху слева, низ темнее.
+static func _stamp_ball(img: Image, c: Vector2, r: float, pal: Array, rng: RandomNumberGenerator) -> void:
+	var W := img.get_width()
+	var stamps := TreeArt._stamps()
+	var y := c.y - r + 3.0
+	var row := 0
+	while y < c.y + r - 2.0:
+		var x := c.x - r + 3.0 + (3.0 if row % 2 == 1 else 0.0)
+		while x < c.x + r - 2.0:
+			var p := Vector2(x, y)
+			if p.distance_to(c) <= r - 2.0:
+				var lit := (c - p).dot(Vector2(1, 1).normalized()) / r
+				var shift := int(round(lit * 1.3 - 0.6 - clampf((p.y - c.y) / r, 0.0, 1.0)))
+				var st: Array = stamps[rng.randi() % stamps.size()]
+				for sy in st.size():
+					var srow: PackedInt32Array = st[sy]
+					for sx in srow.size():
+						if srow[sx] == 0:
+							continue
+						var py := int(p.y) - 5 + sy
+						if py < 0 or py >= img.get_height():
+							continue
+						var t := clampi(srow[sx] + shift - 1, 1, 5)
+						img.set_pixel(posmod(int(p.x) - 6 + sx, W), py, pal[t])
+			x += 6.0
+		y += 4.0
+		row += 1
 
 
 static func _forest_pine(img: Image, cx: int, base: int, h: int, pal: Array) -> void:
