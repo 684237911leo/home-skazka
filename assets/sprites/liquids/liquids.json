@@ -1,0 +1,45 @@
+{
+ "tile": 16,
+ "levels": 8,
+ "level_px": 2,
+ "layout": {
+  "sheet": "строка = кадр; столбец = (уровень-1)*4 + (x % 4) для уровней 1..8; столбцы 32..35 = тело (x % 4): клетка полна и над ней жидкость",
+  "columns": 36,
+  "rows": 8,
+  "body_column": 32,
+  "period_x": 4,
+  "fall": "столбец = кадр 0..3, бесшовно по вертикали"
+ },
+ "layer_order": "стена пещеры → жидкости → блоки → руды/свечение",
+ "liquids": {
+  "water": {
+   "sheet": "water.png",
+   "fall": "water_fall.png",
+   "frames": 8,
+   "fps": 8,
+   "fall_frames": 4,
+   "fall_fps": 12,
+   "alpha": "полупрозрачная (170–240)",
+   "unshaded": false,
+   "light": null
+  },
+  "lava": {
+   "sheet": "lava.png",
+   "fall": "lava_fall.png",
+   "frames": 8,
+   "fps": 5,
+   "fall_frames": 4,
+   "fall_fps": 8,
+   "alpha": "непрозрачная",
+   "unshaded": true,
+   "light": {
+    "texture": "lava_light.png",
+    "color": "#ff7a2a",
+    "energy": 1.1,
+    "radius_px": 64,
+    "note": "PointLight2D раз в 2 клетки поверхности лавы"
+   }
+  }
+ },
+ "cooled_lava": "лава + вода → блок застывшей лавы: assets/sprites/blocks/deep/cooled_lava.png"
+}
