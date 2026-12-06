@@ -86,8 +86,9 @@ func fertilize(c: Vector2i, bp: Inventory, slot: int) -> bool:
 	return true
 
 
-## Рост за hours часов. lights — клетки факелов; clock — для дня и ночи (1.4).
-func tick(w: WorldData, hours: float, lights: Array = [], skills: Skills = null, clock: Variant = null) -> void:
+## Рост за hours часов. lights — клетки факелов; clock — для дня и ночи (1.4);
+## climate (Climate, этап 4) — зимой снаружи не растёт, в тёплой комнате растёт.
+func tick(w: WorldData, hours: float, lights: Array = [], skills: Skills = null, clock: Variant = null, climate: Variant = null) -> void:
 	var speed := skills.stat(&"growth_speed") if skills != null else 1.0
 	for c in plants.keys():
 		var p: Dictionary = plants[c]
@@ -95,6 +96,8 @@ func tick(w: WorldData, hours: float, lights: Array = [], skills: Skills = null,
 		if is_mature(p):
 			if d.has(&"tree") and not p.grown:
 				_try_grow_tree(w, c, p)
+			continue
+		if climate != null and not climate.can_grow(c):
 			continue
 		var lit := Light.is_lit(w, c, lights, clock)
 		if (d.light == &"sky") != lit:

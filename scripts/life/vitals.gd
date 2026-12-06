@@ -47,7 +47,10 @@ func heal(amount: float) -> void:
 
 ## Множитель скорости работы (копание, стройка, крафт).
 func work_mult() -> float:
-	return Needs.EXHAUST_WORK_MULT if sleep <= 0.0 else 1.0
+	if sleep <= 0.0:
+		return Needs.EXHAUST_WORK_MULT
+	# Холод (этап 4) замедляет так же; вместе с усталостью не складывается.
+	return ClimateData.COLD_WORK_MULT if warmth < ClimateData.COLD_WARMTH else 1.0
 
 
 ## Съесть предмет. skills — навык готовки едока делает еду сытнее.
