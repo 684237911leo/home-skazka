@@ -1,0 +1,1038 @@
+{
+ "effects": {
+  "block_break": {
+   "duration": 0.375,
+   "layers": [
+    {
+     "fps": 16,
+     "frames": 6,
+     "h": 24,
+     "loop": false,
+     "offset": [
+      -12,
+      -12
+     ],
+     "tex": "res://assets/sprites/fx/block_break.png",
+     "type": "anim",
+     "w": 24
+    }
+   ]
+  },
+  "campfire": {
+   "duration": 2.0,
+   "layers": [
+    {
+     "center": [
+      0,
+      -10
+     ],
+     "flicker": 0.18,
+     "fps": 10,
+     "frames": 1,
+     "h": 32,
+     "scale": 2,
+     "tex": "res://assets/sprites/fx/glow_warm.png",
+     "type": "glow",
+     "w": 32
+    },
+    {
+     "fps": 12,
+     "frames": 6,
+     "h": 24,
+     "loop": true,
+     "offset": [
+      -12,
+      -24
+     ],
+     "tex": "res://assets/sprites/fx/campfire.png",
+     "type": "anim",
+     "w": 24
+    },
+    {
+     "angle": [
+      -110,
+      -70
+     ],
+     "area": [
+      10,
+      2
+     ],
+     "frame_mode": "life",
+     "frames": 4,
+     "gravity": [
+      0,
+      -12
+     ],
+     "h": 2,
+     "lifetime": [
+      0.5,
+      0.9
+     ],
+     "offset": [
+      0,
+      -14
+     ],
+     "rate": 7,
+     "speed": [
+      22,
+      40
+     ],
+     "sway": [
+      8,
+      3.5
+     ],
+     "tex": "res://assets/sprites/fx/embers.png",
+     "type": "particles",
+     "w": 2
+    },
+    {
+     "angle": [
+      -95,
+      -85
+     ],
+     "area": [
+      4,
+      1
+     ],
+     "frame_mode": "life",
+     "frames": 4,
+     "gravity": [
+      0,
+      -4
+     ],
+     "h": 8,
+     "lifetime": [
+      1.2,
+      1.7
+     ],
+     "offset": [
+      0,
+      -22
+     ],
+     "rate": 3,
+     "speed": [
+      12,
+      18
+     ],
+     "sway": [
+      6,
+      1.3
+     ],
+     "tex": "res://assets/sprites/fx/smoke.png",
+     "type": "particles",
+     "w": 8
+    }
+   ],
+   "loop": true
+  },
+  "damage_numbers": {
+   "duration": 0.9,
+   "layers": [
+    {
+     "blink": 0.25,
+     "crit_pop": 0.12,
+     "glyphs": "0123456789+-!",
+     "h": 9,
+     "kinds": [
+      "normal",
+      "crit",
+      "heal"
+     ],
+     "rise": 14,
+     "rise_time": 0.6,
+     "tex": "res://assets/sprites/fx/numbers.png",
+     "type": "number",
+     "w": 7
+    }
+   ]
+  },
+  "dig_chips_coal": {
+   "duration": 0.05,
+   "layers": [
+    {
+     "angle": [
+      -160,
+      -20
+     ],
+     "area": [
+      8,
+      6
+     ],
+     "blink": 0.25,
+     "burst": 7,
+     "damping": 0.0,
+     "frame_mode": "random",
+     "frames": 9,
+     "gravity": [
+      0,
+      420
+     ],
+     "h": 4,
+     "lifetime": [
+      0.35,
+      0.6
+     ],
+     "speed": [
+      45,
+      95
+     ],
+     "tex": "res://assets/sprites/fx/chips_coal.png",
+     "type": "particles",
+     "w": 4
+    }
+   ]
+  },
+  "dig_chips_dirt": {
+   "duration": 0.05,
+   "layers": [
+    {
+     "angle": [
+      -160,
+      -20
+     ],
+     "area": [
+      8,
+      6
+     ],
+     "blink": 0.25,
+     "burst": 7,
+     "damping": 0.0,
+     "frame_mode": "random",
+     "frames": 6,
+     "gravity": [
+      0,
+      420
+     ],
+     "h": 4,
+     "lifetime": [
+      0.35,
+      0.6
+     ],
+     "speed": [
+      45,
+      95
+     ],
+     "tex": "res://assets/sprites/fx/chips_dirt.png",
+     "type": "particles",
+     "w": 4
+    }
+   ]
+  },
+  "dig_chips_farmland": {
+   "duration": 0.05,
+   "layers": [
+    {
+     "angle": [
+      -160,
+      -20
+     ],
+     "area": [
+      8,
+      6
+     ],
+     "blink": 0.25,
+     "burst": 7,
+     "damping": 0.0,
+     "frame_mode": "random",
+     "frames": 6,
+     "gravity": [
+      0,
+      420
+     ],
+     "h": 4,
+     "lifetime": [
+      0.35,
+      0.6
+     ],
+     "speed": [
+      45,
+      95
+     ],
+     "tex": "res://assets/sprites/fx/chips_farmland.png",
+     "type": "particles",
+     "w": 4
+    }
+   ]
+  },
+  "dig_chips_grass": {
+   "duration": 0.05,
+   "layers": [
+    {
+     "angle": [
+      -160,
+      -20
+     ],
+     "area": [
+      8,
+      6
+     ],
+     "blink": 0.25,
+     "burst": 7,
+     "damping": 0.0,
+     "frame_mode": "random",
+     "frames": 9,
+     "gravity": [
+      0,
+      420
+     ],
+     "h": 4,
+     "lifetime": [
+      0.35,
+      0.6
+     ],
+     "speed": [
+      45,
+      95
+     ],
+     "tex": "res://assets/sprites/fx/chips_grass.png",
+     "type": "particles",
+     "w": 4
+    }
+   ]
+  },
+  "dig_chips_iron": {
+   "duration": 0.05,
+   "layers": [
+    {
+     "angle": [
+      -160,
+      -20
+     ],
+     "area": [
+      8,
+      6
+     ],
+     "blink": 0.25,
+     "burst": 7,
+     "damping": 0.0,
+     "frame_mode": "random",
+     "frames": 9,
+     "gravity": [
+      0,
+      420
+     ],
+     "h": 4,
+     "lifetime": [
+      0.35,
+      0.6
+     ],
+     "speed": [
+      45,
+      95
+     ],
+     "tex": "res://assets/sprites/fx/chips_iron.png",
+     "type": "particles",
+     "w": 4
+    }
+   ]
+  },
+  "dig_chips_leaves": {
+   "duration": 0.05,
+   "layers": [
+    {
+     "angle": [
+      -160,
+      -20
+     ],
+     "area": [
+      8,
+      6
+     ],
+     "blink": 0.25,
+     "burst": 7,
+     "damping": 0.6,
+     "frame_mode": "random",
+     "frames": 9,
+     "gravity": [
+      0,
+      260
+     ],
+     "h": 4,
+     "lifetime": [
+      0.35,
+      0.6
+     ],
+     "speed": [
+      45,
+      95
+     ],
+     "tex": "res://assets/sprites/fx/chips_leaves.png",
+     "type": "particles",
+     "w": 4
+    }
+   ]
+  },
+  "dig_chips_planks": {
+   "duration": 0.05,
+   "layers": [
+    {
+     "angle": [
+      -160,
+      -20
+     ],
+     "area": [
+      8,
+      6
+     ],
+     "blink": 0.25,
+     "burst": 7,
+     "damping": 0.0,
+     "frame_mode": "random",
+     "frames": 9,
+     "gravity": [
+      0,
+      420
+     ],
+     "h": 4,
+     "lifetime": [
+      0.35,
+      0.6
+     ],
+     "speed": [
+      45,
+      95
+     ],
+     "tex": "res://assets/sprites/fx/chips_planks.png",
+     "type": "particles",
+     "w": 4
+    }
+   ]
+  },
+  "dig_chips_stone": {
+   "duration": 0.05,
+   "layers": [
+    {
+     "angle": [
+      -160,
+      -20
+     ],
+     "area": [
+      8,
+      6
+     ],
+     "blink": 0.25,
+     "burst": 7,
+     "damping": 0.0,
+     "frame_mode": "random",
+     "frames": 6,
+     "gravity": [
+      0,
+      420
+     ],
+     "h": 4,
+     "lifetime": [
+      0.35,
+      0.6
+     ],
+     "speed": [
+      45,
+      95
+     ],
+     "tex": "res://assets/sprites/fx/chips_stone.png",
+     "type": "particles",
+     "w": 4
+    }
+   ]
+  },
+  "dig_chips_wood": {
+   "duration": 0.05,
+   "layers": [
+    {
+     "angle": [
+      -160,
+      -20
+     ],
+     "area": [
+      8,
+      6
+     ],
+     "blink": 0.25,
+     "burst": 7,
+     "damping": 0.0,
+     "frame_mode": "random",
+     "frames": 9,
+     "gravity": [
+      0,
+      420
+     ],
+     "h": 4,
+     "lifetime": [
+      0.35,
+      0.6
+     ],
+     "speed": [
+      45,
+      95
+     ],
+     "tex": "res://assets/sprites/fx/chips_wood.png",
+     "type": "particles",
+     "w": 4
+    }
+   ]
+  },
+  "eat_crumbs": {
+   "duration": 0.35,
+   "layers": [
+    {
+     "angle": [
+      -120,
+      -60
+     ],
+     "area": [
+      4,
+      2
+     ],
+     "blink": 0.25,
+     "burst": 5,
+     "frame_mode": "random",
+     "frames": 5,
+     "gravity": [
+      0,
+      380
+     ],
+     "h": 3,
+     "lifetime": [
+      0.35,
+      0.55
+     ],
+     "rate": 12,
+     "speed": [
+      20,
+      45
+     ],
+     "tex": "res://assets/sprites/fx/crumbs.png",
+     "type": "particles",
+     "w": 3
+    }
+   ]
+  },
+  "heal": {
+   "duration": 0.5,
+   "layers": [
+    {
+     "angle": [
+      -100,
+      -80
+     ],
+     "area": [
+      16,
+      24
+     ],
+     "blink": 0.3,
+     "burst": 5,
+     "frame_mode": "random",
+     "frames": 3,
+     "h": 7,
+     "lifetime": [
+      0.6,
+      0.9
+     ],
+     "offset": [
+      0,
+      -20
+     ],
+     "rate": 8,
+     "speed": [
+      18,
+      30
+     ],
+     "sway": [
+      4,
+      3.0
+     ],
+     "tex": "res://assets/sprites/fx/heal_bits.png",
+     "type": "particles",
+     "w": 7
+    }
+   ]
+  },
+  "hit_spark": {
+   "duration": 0.2,
+   "layers": [
+    {
+     "fps": 20,
+     "frames": 4,
+     "h": 16,
+     "loop": false,
+     "offset": [
+      -7,
+      -7
+     ],
+     "tex": "res://assets/sprites/fx/hit_spark.png",
+     "type": "anim",
+     "w": 16
+    }
+   ]
+  },
+  "land_dust": {
+   "duration": 0.3125,
+   "layers": [
+    {
+     "fps": 16,
+     "frames": 5,
+     "h": 8,
+     "loop": false,
+     "offset": [
+      -16,
+      -8
+     ],
+     "tex": "res://assets/sprites/fx/land_dust.png",
+     "type": "anim",
+     "w": 32
+    }
+   ]
+  },
+  "leaf_fall": {
+   "duration": 0.2,
+   "layers": [
+    {
+     "angle": [
+      60,
+      120
+     ],
+     "area": [
+      28,
+      16
+     ],
+     "blink": 0.2,
+     "burst": 6,
+     "damping": 0.4,
+     "frame_mode": "flip",
+     "frames": 8,
+     "gravity": [
+      0,
+      14
+     ],
+     "h": 6,
+     "lifetime": [
+      1.6,
+      2.4
+     ],
+     "rate": 10,
+     "speed": [
+      4,
+      12
+     ],
+     "sway": [
+      14,
+      2.4
+     ],
+     "tex": "res://assets/sprites/fx/leaves.png",
+     "type": "particles",
+     "w": 6
+    }
+   ]
+  },
+  "level_up": {
+   "duration": 0.5,
+   "layers": [
+    {
+     "center": [
+      0,
+      -2
+     ],
+     "fade": true,
+     "flicker": 0.0,
+     "frames": 1,
+     "h": 32,
+     "tex": "res://assets/sprites/fx/glow_gold.png",
+     "type": "glow",
+     "w": 32
+    },
+    {
+     "fps": 20,
+     "frames": 10,
+     "h": 48,
+     "loop": false,
+     "offset": [
+      -24,
+      -30
+     ],
+     "tex": "res://assets/sprites/fx/level_up.png",
+     "type": "anim",
+     "w": 48
+    }
+   ]
+  },
+  "pickup_sparkle": {
+   "duration": 0.25,
+   "layers": [
+    {
+     "fps": 16,
+     "frames": 4,
+     "h": 9,
+     "loop": false,
+     "offset": [
+      -4,
+      -4
+     ],
+     "tex": "res://assets/sprites/fx/pickup_sparkle.png",
+     "type": "anim",
+     "w": 9
+    }
+   ]
+  },
+  "portal_sparkles": {
+   "duration": 2.0,
+   "layers": [
+    {
+     "center": [
+      0,
+      -16
+     ],
+     "flicker": 0.12,
+     "fps": 6,
+     "frames": 1,
+     "h": 32,
+     "scale": 2,
+     "tex": "res://assets/sprites/fx/glow_portal.png",
+     "type": "glow",
+     "w": 32
+    },
+    {
+     "angle": [
+      -120,
+      -60
+     ],
+     "area": [
+      28,
+      40
+     ],
+     "blink": 0.35,
+     "frame_mode": "random",
+     "frames": 4,
+     "gravity": [
+      0,
+      -8
+     ],
+     "h": 5,
+     "lifetime": [
+      0.7,
+      1.3
+     ],
+     "rate": 14,
+     "speed": [
+      8,
+      22
+     ],
+     "sway": [
+      8,
+      2.2
+     ],
+     "tex": "res://assets/sprites/fx/portal_bits.png",
+     "type": "particles",
+     "w": 5
+    }
+   ],
+   "loop": true
+  },
+  "sleep_z": {
+   "duration": 2.4,
+   "layers": [
+    {
+     "angle": [
+      -70,
+      -70
+     ],
+     "area": [
+      0,
+      0
+     ],
+     "blink": 0.2,
+     "frame_mode": "life",
+     "frames": 3,
+     "h": 11,
+     "lifetime": [
+      1.6,
+      1.6
+     ],
+     "rate": 1.25,
+     "speed": [
+      12,
+      12
+     ],
+     "sway": [
+      6,
+      2.0
+     ],
+     "tex": "res://assets/sprites/fx/sleep_z.png",
+     "type": "particles",
+     "w": 11
+    }
+   ],
+   "loop": true
+  },
+  "smoke": {
+   "duration": 2.0,
+   "layers": [
+    {
+     "angle": [
+      -96,
+      -84
+     ],
+     "area": [
+      3,
+      1
+     ],
+     "blink": 0.15,
+     "frame_mode": "life",
+     "frames": 4,
+     "gravity": [
+      6,
+      -3
+     ],
+     "h": 8,
+     "lifetime": [
+      1.4,
+      2.0
+     ],
+     "rate": 3.5,
+     "speed": [
+      11,
+      17
+     ],
+     "sway": [
+      5,
+      1.2
+     ],
+     "tex": "res://assets/sprites/fx/smoke.png",
+     "type": "particles",
+     "w": 8
+    }
+   ],
+   "loop": true
+  },
+  "step_dust": {
+   "duration": 0.25,
+   "layers": [
+    {
+     "fps": 12,
+     "frames": 3,
+     "h": 6,
+     "loop": false,
+     "offset": [
+      -4,
+      -6
+     ],
+     "tex": "res://assets/sprites/fx/step_dust.png",
+     "type": "anim",
+     "w": 8
+    }
+   ]
+  },
+  "torch_fire": {
+   "duration": 2.0,
+   "layers": [
+    {
+     "center": [
+      0,
+      -12
+     ],
+     "flicker": 0.18,
+     "fps": 10,
+     "frames": 1,
+     "h": 32,
+     "tex": "res://assets/sprites/fx/glow_warm.png",
+     "type": "glow",
+     "w": 32
+    },
+    {
+     "angle": [
+      -105,
+      -75
+     ],
+     "area": [
+      3,
+      1
+     ],
+     "frame_mode": "life",
+     "frames": 4,
+     "gravity": [
+      0,
+      -10
+     ],
+     "h": 2,
+     "lifetime": [
+      0.4,
+      0.8
+     ],
+     "offset": [
+      0,
+      -10
+     ],
+     "rate": 4,
+     "speed": [
+      14,
+      26
+     ],
+     "sway": [
+      5,
+      4.0
+     ],
+     "tex": "res://assets/sprites/fx/embers.png",
+     "type": "particles",
+     "w": 2
+    },
+    {
+     "angle": [
+      -95,
+      -85
+     ],
+     "area": [
+      2,
+      1
+     ],
+     "frame_mode": "life",
+     "frames": 4,
+     "gravity": [
+      0,
+      -4
+     ],
+     "h": 8,
+     "lifetime": [
+      0.8,
+      1.2
+     ],
+     "offset": [
+      0,
+      -14
+     ],
+     "rate": 2.5,
+     "speed": [
+      10,
+      16
+     ],
+     "sway": [
+      4,
+      1.6
+     ],
+     "tex": "res://assets/sprites/fx/smoke.png",
+     "type": "particles",
+     "w": 8
+    }
+   ],
+   "loop": true
+  },
+  "water_splash": {
+   "duration": 0.375,
+   "layers": [
+    {
+     "fps": 16,
+     "frames": 6,
+     "h": 12,
+     "loop": false,
+     "offset": [
+      -8,
+      -12
+     ],
+     "tex": "res://assets/sprites/fx/water_splash.png",
+     "type": "anim",
+     "w": 16
+    }
+   ]
+  },
+  "water_stream": {
+   "duration": 1.5,
+   "layers": [
+    {
+     "fps": 16,
+     "frames": 6,
+     "h": 16,
+     "loop": true,
+     "offset": [
+      0,
+      -1
+     ],
+     "tex": "res://assets/sprites/fx/water_stream.png",
+     "type": "anim",
+     "w": 16
+    }
+   ],
+   "loop": true
+  },
+  "zombie_crumble_dust": {
+   "duration": 0.9,
+   "layers": [
+    {
+     "angle": [
+      -110,
+      -70
+     ],
+     "area": [
+      14,
+      40
+     ],
+     "blink": 0.3,
+     "burst": 10,
+     "damping": 0.8,
+     "frame_mode": "random",
+     "frames": 4,
+     "gravity": [
+      0,
+      -20
+     ],
+     "h": 3,
+     "lifetime": [
+      0.6,
+      1.1
+     ],
+     "offset": [
+      0,
+      -22
+     ],
+     "rate": 60,
+     "speed": [
+      10,
+      30
+     ],
+     "sway": [
+      6,
+      3.0
+     ],
+     "tex": "res://assets/sprites/fx/ash_grains.png",
+     "type": "particles",
+     "w": 3
+    },
+    {
+     "angle": [
+      -150,
+      -30
+     ],
+     "area": [
+      12,
+      30
+     ],
+     "blink": 0.2,
+     "burst": 6,
+     "frame_mode": "random",
+     "frames": 2,
+     "gravity": [
+      0,
+      380
+     ],
+     "h": 4,
+     "lifetime": [
+      0.4,
+      0.7
+     ],
+     "offset": [
+      0,
+      -18
+     ],
+     "speed": [
+      25,
+      60
+     ],
+     "tex": "res://assets/sprites/fx/ash_chunks.png",
+     "type": "particles",
+     "w": 4
+    }
+   ]
+  }
+ },
+ "generator": "tools/art/fx_all.py",
+ "shaders": {
+  "hit_flash": "res://assets/shaders/hit_flash.gdshader"
+ },
+ "version": 1
+}
