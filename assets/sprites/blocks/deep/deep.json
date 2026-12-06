@@ -362,9 +362,9 @@
    "draw": "unshaded поверх блоков (CanvasItemMaterial.light_mode = UNSHADED)"
   },
   "light": {
-   "color": "#7a7cff",
-   "energy": 0.8,
-   "radius_px": 56,
+   "color": "#9a5cff",
+   "energy": 0.95,
+   "radius_px": 64,
    "note": "PointLight2D в центре клетки; цвет между бирюзой и фиолетом"
   }
  },

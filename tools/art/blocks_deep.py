@@ -193,9 +193,9 @@ def crystal_pixels(cx, base, h, w, lean):
         mid = int(math.floor(c + 0.5))
         for x in range(x0, x1 + 1):
             if x < mid:
-                tone = 5 if x > x0 else 4
+                tone = 4 if x > x0 else 3
             elif x == mid:
-                tone = 6 if i >= h - tip - 1 else 5 if i > h // 3 else 4
+                tone = 6 if i >= h - tip - 1 else 5
             else:
                 tone = 3 if x < x1 else 2
             if i == 0:
@@ -249,8 +249,8 @@ def crystal_glow(ov):
         d = np.minimum(d, np.hypot(xx - (x + 8), yy - (y + 8)))
     alpha = np.clip(150 * np.exp(-d / 3.2), 0, 255)
     # цвет: ближе к кристаллу — бирюза, дальше — фиолетовый
-    c_in = np.array([79, 228, 242], float)
-    c_out = np.array([133, 70, 238], float)
+    c_in = np.array([120, 210, 250], float)
+    c_out = np.array([150, 70, 240], float)
     k = np.clip(d / 6.0, 0, 1)[..., None]
     col = c_in * (1 - k) + c_out * k
     out = np.zeros((G, G, 4), np.uint8)
@@ -304,7 +304,7 @@ def build(out=OUT):
             "icons": "crystal_ore_blocks.png",
             "glow": {"file": "crystal_glow.png", "frame": [32, 32], "offset": [-8, -8],
                      "draw": "unshaded поверх блоков (CanvasItemMaterial.light_mode = UNSHADED)"},
-            "light": {"color": "#7a7cff", "energy": 0.8, "radius_px": 56,
+            "light": {"color": "#9a5cff", "energy": 0.95, "radius_px": 64,
                       "note": "PointLight2D в центре клетки; цвет между бирюзой и фиолетом"},
         },
         "enum_candidates": ["COOLED_LAVA — застывшая лава, следующий свободный номер после 18"],

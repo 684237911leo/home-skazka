@@ -112,39 +112,42 @@ def water_fall(f):
 # --- лава ---------------------------------------------------------------------------
 
 BUBBLES = [  # (x в периоде 64, фаза в кадрах)
-    (9, 0), (30, 3), (51, 5),
+    (9, 0), (28, 3), (51, 5),
 ]
 CRUST_PLATES = [  # (x0, ширина) — плиты шлака на поверхности
     (2, 5), (19, 7), (40, 4), (55, 6),
 ]
 
 
-def _lava_cells():
-    """Тело лавы: клетки-ячейки с яркими жилками, яркость пульсирует по фазе ячейки."""
-    rng = np.random.RandomState(41)
-    pts = [(rng.uniform(0, W), rng.uniform(0, T)) for _ in range(14)]
-    ph = [rng.randint(0, FR) for _ in pts]
+LAVA_TERMS = [  # (по x за период 64, по y за 16, по кадрам за 8, фаза, вес)
+    (2, 1, 1, 0.3, 1.0), (-3, 1, 1, 2.1, 0.8), (5, -2, -1, 4.0, 0.5), (1, 2, 2, 1.2, 0.45), (7, 1, -2, 5.1, 0.3),
+]
+
+
+def lava_body(f):
+    """Тело лавы 64×16 для кадра f: перетекающие тёмные прожилки корки на ярком расплаве.
+    Сумма синусов с целыми частотами — бесшовно по x (64), по y (16) и по кадрам (8)."""
     yy, xx = np.mgrid[0:T, 0:W] + 0.5
-    ds = []
-    for px, py in pts:
-        dx = (xx - px + W / 2) % W - W / 2
-        dy = (yy - py + T / 2) % T - T / 2
-        ds.append(np.sqrt(dx * dx + dy * dy * 1.6))
-    ds = np.array(ds)
-    o = np.argsort(ds, axis=0)
-    d1 = np.take_along_axis(ds, o[0:1], 0)[0]
-    d2 = np.take_along_axis(ds, o[1:2], 0)[0]
-    return o[0], d2 - d1, ph
+    v = np.zeros((T, W))
+    for a, b, c, ph, wgt in LAVA_TERMS:
+        v += wgt * np.sin(2 * math.pi * (a * xx / W + b * yy / T + c * f / FR) + ph)
+    v /= sum(t[4] for t in LAVA_TERMS)
+    tone = np.full((T, W), 5)
+    tone[v > 0.28] = 6
+    tone[v > 0.6] = 7
+    tone[v < -0.22] = 4
+    tone[v < -0.45] = 3
+    tone[v < -0.62] = 2
+    return tone
 
 
-_CELLS = None
+_BODY = {}
 
 
 def lava_frame(level, xm, f, body=False):
-    global _CELLS
-    if _CELLS is None:
-        _CELLS = _lava_cells()
-    near, e, ph = _CELLS
+    if f not in _BODY:
+        _BODY[f] = lava_body(f)
+    tb = _BODY[f]
     L = [hex_rgb(h) for h in RAMPS["LAVA"]]
     C = [hex_rgb(h) for h in RAMPS["CRUST"]]
     a = np.zeros((T, T, 4), np.uint8)
@@ -155,19 +158,14 @@ def lava_frame(level, xm, f, body=False):
         crust = (not body) and any(x0 <= X < x0 + w for x0, w in CRUST_PLATES)
         for y in range(top, T):
             d = y - top
-            puls = math.cos(2 * math.pi * (f - ph[near[y, X]]) / FR)
-            if e[y, X] < 1.2:
-                tone = 6 if puls > 0.3 else 5          # светящиеся жилки
-            else:
-                tone = 3 if puls < -0.4 else 4         # тело ячейки
-            col = L[tone]
+            col = L[int(tb[y, X])]
             if not body:
                 if d == 0:
                     col = C[3] if crust else L[7]
                 elif d == 1:
                     col = C[1] if crust else L[6]
-                elif d == 2:
-                    col = C[2] if crust and X % 3 == 0 else L[5]
+                elif d == 2 and crust and X % 3 == 0:
+                    col = C[2]
             a[y, x] = col + (255,)
     # пузыри: растут 3 кадра, лопаются брызгами
     if not body:
@@ -184,7 +182,7 @@ def lava_frame(level, xm, f, body=False):
                 if 0 <= qx < T and 0 <= qy < T:
                     a[qy, qx] = (L[7] if k < 3 else L[6]) + (255,)
             if k == 2 and 0 <= top - 1 < T:
-                a[top - 1, x] = L[5] + (255,)  # тёмная середина купола
+                a[top - 1, x] = L[5] + (255,)
     return Image.fromarray(a, "RGBA")
 
 

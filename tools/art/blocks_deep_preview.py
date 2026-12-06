@@ -46,11 +46,11 @@ SCENE = [
 ]
 SOLID = set("DCBO")
 ATLAS = {"D": "deepstone", "C": "deepstone", "B": "bedrock", "O": "cooled_lava"}
-HERO_AT = (9, 13)        # клетка под ногами героя (x, y пола)
+HERO_AT = (9, 14)        # клетка под ногами героя (x, y пола)
 SURF_LEVEL = 6           # уровень поверхности бассейнов (из 8)
-AMBIENT = (0.13, 0.11, 0.20)   # CanvasModulate глубин
+AMBIENT = (0.15, 0.12, 0.25)   # CanvasModulate глубин
 TORCH = ((1.0, 0.72, 0.42), 1.25, 110)
-CRYSTAL_L = (hex_rgb("#7a7cff"), 0.85, 60)
+CRYSTAL_L = (hex_rgb("#9a5cff"), 0.95, 64)
 LAVA_L = (hex_rgb("#ff7a2a"), 1.1, 72)
 
 
