@@ -1,0 +1,187 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  godot-tests:
+    name: Godot tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Кэш Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-linux-editor
+
+      - name: Скачать Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-bin && cd ~/godot-bin
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+
+      - name: Установить Godot
+        run: |
+          mkdir -p ~/.local/bin
+          ln -sf ~/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/.local/bin/godot
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Импорт проекта (кэш классов)
+        run: |
+          godot --version
+          # Первый проход собирает кэш class_name, второй импортирует то, что от него зависит.
+          godot --headless --path . --import > import1.log 2>&1 || true
+          godot --headless --path . --import 2>&1 | tee import.log
+
+      - name: Тесты
+        run: |
+          set +e
+          godot --headless --path . -s tests/run_tests.gd 2>&1 | tee test.log
+          code=${PIPESTATUS[0]}
+          set -e
+
+          # Итог раннера: "N passed, M failed"
+          ok=$(grep -oE '^[0-9]+ passed' test.log | tail -n 1 | grep -oE '[0-9]+' || echo 0)
+          fail=$(grep -c '^FAIL' test.log || true)
+          # Раннер ловит ошибки выполнения внутри тестов сам, но CI проверяет и лог целиком:
+          # SCRIPT ERROR или Parse Error где угодно = провал. Исключение одно: самопроверка раннера
+          # (_probe в run_tests.gd нарочно выходит за границу массива).
+          awk '
+            /^FAIL/ { print NR": "$0; next }
+            /SCRIPT ERROR|Parse Error/ { pend=NR": "$0; next }
+            pend != "" { if ($0 !~ /_probe \(res:\/\/tests\/run_tests\.gd/) print pend; pend="" }
+            END { if (pend != "") print pend }
+          ' test.log > errors.txt
+          errs=$(wc -l < errors.txt)
+          # Ошибки движка (ERROR:) бывают ожидаемыми: тесты нарочно подают битый JSON. Не провал, но видны в сводке.
+          grep -nE '^ERROR:' test.log > engine_errors.txt || true
+          eng=$(wc -l < engine_errors.txt)
+
+          {
+            echo "## Тесты Godot ${GODOT_VERSION}"
+            echo ""
+            echo "| ok | FAIL | ошибки скриптов | ERROR: движка (не провал) | код выхода |"
+            echo "|---|---|---|---|---|"
+            echo "| $ok | $fail | $errs | $eng | $code |"
+            echo ""
+            tail -n 1 test.log | sed 's/^/Итог раннера: /'
+            if [ "$errs" -gt 0 ]; then
+              echo ""
+              echo "### Первые 30 строк ошибок"
+              echo '```'
+              head -n 30 errors.txt
+              echo '```'
+            fi
+            if [ "$eng" -gt 0 ]; then
+              echo ""
+              echo "<details><summary>ERROR: движка ($eng)</summary>"
+              echo ""
+              echo '```'
+              head -n 30 engine_errors.txt
+              echo '```'
+              echo "</details>"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          head -n 30 errors.txt | while IFS= read -r line; do echo "::error::$line"; done
+
+          if [ "$code" -ne 0 ] || [ "$errs" -gt 0 ] || [ "$ok" -eq 0 ]; then
+            echo "::error::Тесты не прошли: код выхода $code, FAIL $fail, ошибок скриптов $errs, ok $ok"
+            exit 1
+          fi
+
+      - name: Сохранить лог
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log
+          path: |
+            test.log
+            import.log
+          retention-days: 3
+          if-no-files-found: ignore
+
+  art-check:
+    name: Art scripts rebuild PNG
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Изменены ли tools/art
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            base=$(git merge-base "origin/$BASE_REF" HEAD)
+          elif [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -qE '^0+$' && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            base=$BEFORE
+          else
+            base=""
+          fi
+          if [ -z "$base" ]; then
+            changed=$(git ls-files 'tools/art/' | head -n 1)
+          else
+            changed=$(git diff --name-only "$base" HEAD -- 'tools/art/' | head -n 1)
+          fi
+          scripts=$(ls tools/art/*_all.py 2>/dev/null | head -n 1 || true)
+          if [ -n "$changed" ] && [ -n "$scripts" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Нет изменений в tools/art или нет скриптов *_all.py: проверка пропущена." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.changed.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Пересобрать PNG и сравнить с закоммиченными
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          pip install --quiet pillow numpy
+          # Скрипты пишут превью в общую папку проекта; на раннере её нет, даём пустую с правом записи.
+          # Превью не проверяются, проверяются только assets/.
+          sudo mkdir -p /mnt/project-files && sudo chown "$USER" /mnt/project-files
+          status=0
+          for s in tools/art/*_all.py; do
+            echo "::group::$s"
+            if ! python "$s"; then
+              echo "::error file=$s::Скрипт упал"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          {
+            echo "## Проверка графики"
+            echo ""
+            ls tools/art/*_all.py | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if ! git diff --quiet -- assets/ || [ -n "$(git ls-files --others --exclude-standard -- assets/)" ]; then
+            echo "::error::Скрипты tools/art дают другие PNG, чем в коммите. Пересобери и закоммить assets/."
+            { echo ""; echo "Расходятся файлы:"; echo '```'; git status --porcelain -- assets/ | head -n 50; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            git status --porcelain -- assets/ | head -n 50
+            status=1
+          fi
+          exit $status
