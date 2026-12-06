@@ -180,3 +180,13 @@ func test_perf_50_rooms() -> String:
 	if best >= 1000.0:
 		return "пересчёт %d мкс" % best
 	return ""
+
+
+func test_fire_cells_heat() -> String:
+	var src := Climate.sources_from(null, [], Callable(), [Vector2i(3, 4)])
+	if src.size() != 1 or src[0][1] != ClimateData.HEAT_POWER[&"fire"]:
+		return "огонь не источник: %s" % [src]
+	var room := {cells = {Vector2i(3, 4): true}}
+	if Rooms.heat_in(room, src) <= 0.0:
+		return "огонь не греет комнату"
+	return ""

@@ -137,7 +137,8 @@ func is_snowing() -> bool:
 	return precipitation() == &"snow"
 
 
-## Идёт дождь и на клетку c ничего не закрывает небо.
+## Идёт дождь и на клетку c ничего не закрывает небо. Подходит как провайдер
+## Fire.is_raining_at = climate.is_raining_at.
 func is_raining_at(c: Vector2i) -> bool:
 	if precipitation() != &"rain":
 		return false
@@ -147,8 +148,9 @@ func is_raining_at(c: Vector2i) -> bool:
 # --- Комнаты и источники ---
 
 ## Источники тепла: [[клетка, мощность], ...]. Печи и очаги из objects (горят, если
-## is_burning(id) -> true; без провайдера — всегда, пока нет топлива), факелы — клетки.
-static func sources_from(objects: WorldObjects, torches: Array = [], is_burning: Callable = Callable()) -> Array:
+## is_burning(id) -> true; без провайдера — всегда, пока нет топлива), факелы — клетки,
+## fire_cells — горящие клетки из Fire.light_cells().
+static func sources_from(objects: WorldObjects, torches: Array = [], is_burning: Callable = Callable(), fire_cells: Array = []) -> Array:
 	var out := []
 	if objects != null:
 		var ids := objects.objects.keys()
@@ -162,6 +164,8 @@ static func sources_from(objects: WorldObjects, torches: Array = [], is_burning:
 			out.append([o.origin, ClimateData.HEAT_POWER[o.type]])
 	for t in torches:
 		out.append([t, ClimateData.HEAT_POWER[&"torch"]])
+	for f in fire_cells:
+		out.append([f, ClimateData.HEAT_POWER[&"fire"]])
 	return out
 
 
