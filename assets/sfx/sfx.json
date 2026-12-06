@@ -1,0 +1,583 @@
+{
+ "sample_rate": 22050,
+ "sounds": {
+  "arrow_hit": {
+   "bus": "SFX",
+   "files": [
+    "arrow_hit_1.wav",
+    "arrow_hit_2.wav",
+    "arrow_hit_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -1
+  },
+  "bird_chirp": {
+   "bus": "SFX",
+   "files": [
+    "bird_chirp_1.wav",
+    "bird_chirp_2.wav",
+    "bird_chirp_3.wav",
+    "bird_chirp_4.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -9
+  },
+  "block_break_dirt": {
+   "bus": "SFX",
+   "files": [
+    "block_break_dirt_1.wav",
+    "block_break_dirt_2.wav",
+    "block_break_dirt_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": 0
+  },
+  "block_break_stone": {
+   "bus": "SFX",
+   "files": [
+    "block_break_stone_1.wav",
+    "block_break_stone_2.wav",
+    "block_break_stone_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": 0
+  },
+  "block_break_wood": {
+   "bus": "SFX",
+   "files": [
+    "block_break_wood_1.wav",
+    "block_break_wood_2.wav",
+    "block_break_wood_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": 0
+  },
+  "boar_grunt": {
+   "bus": "SFX",
+   "files": [
+    "boar_grunt_1.wav",
+    "boar_grunt_2.wav",
+    "boar_grunt_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -4
+  },
+  "bow_shoot": {
+   "bus": "SFX",
+   "files": [
+    "bow_shoot_1.wav",
+    "bow_shoot_2.wav",
+    "bow_shoot_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -1
+  },
+  "craft_done": {
+   "bus": "UI",
+   "files": [
+    "craft_done_1.wav",
+    "craft_done_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.0,
+   "volume_db": -2
+  },
+  "dawn": {
+   "bus": "UI",
+   "files": [
+    "dawn_1.wav",
+    "dawn_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.0,
+   "volume_db": -3
+  },
+  "death": {
+   "bus": "UI",
+   "files": [
+    "death_1.wav",
+    "death_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.0,
+   "volume_db": 0
+  },
+  "deer_call": {
+   "bus": "SFX",
+   "files": [
+    "deer_call_1.wav",
+    "deer_call_2.wav",
+    "deer_call_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -5
+  },
+  "dig_dirt": {
+   "bus": "SFX",
+   "files": [
+    "dig_dirt_1.wav",
+    "dig_dirt_2.wav",
+    "dig_dirt_3.wav",
+    "dig_dirt_4.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": 0
+  },
+  "dig_leaves": {
+   "bus": "SFX",
+   "files": [
+    "dig_leaves_1.wav",
+    "dig_leaves_2.wav",
+    "dig_leaves_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -2
+  },
+  "dig_stone": {
+   "bus": "SFX",
+   "files": [
+    "dig_stone_1.wav",
+    "dig_stone_2.wav",
+    "dig_stone_3.wav",
+    "dig_stone_4.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": 0
+  },
+  "dig_wood": {
+   "bus": "SFX",
+   "files": [
+    "dig_wood_1.wav",
+    "dig_wood_2.wav",
+    "dig_wood_3.wav",
+    "dig_wood_4.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": 0
+  },
+  "dodge_whoosh": {
+   "bus": "SFX",
+   "files": [
+    "dodge_whoosh_1.wav",
+    "dodge_whoosh_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -2
+  },
+  "drink": {
+   "bus": "SFX",
+   "files": [
+    "drink_1.wav",
+    "drink_2.wav",
+    "drink_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -2
+  },
+  "eat": {
+   "bus": "SFX",
+   "files": [
+    "eat_1.wav",
+    "eat_2.wav",
+    "eat_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -2
+  },
+  "fire_loop": {
+   "bus": "SFX",
+   "files": [
+    "fire_loop_1.wav",
+    "fire_loop_2.wav"
+   ],
+   "loop": true,
+   "pitch_random": 0.0,
+   "volume_db": -8
+  },
+  "game_over": {
+   "bus": "UI",
+   "files": [
+    "game_over_1.wav",
+    "game_over_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.0,
+   "volume_db": -1
+  },
+  "hit_enemy": {
+   "bus": "SFX",
+   "files": [
+    "hit_enemy_1.wav",
+    "hit_enemy_2.wav",
+    "hit_enemy_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": 0
+  },
+  "hit_player": {
+   "bus": "SFX",
+   "files": [
+    "hit_player_1.wav",
+    "hit_player_2.wav",
+    "hit_player_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.04,
+   "volume_db": 0
+  },
+  "jump": {
+   "bus": "SFX",
+   "files": [
+    "jump_1.wav",
+    "jump_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.04,
+   "volume_db": -4
+  },
+  "land": {
+   "bus": "SFX",
+   "files": [
+    "land_1.wav",
+    "land_2.wav",
+    "land_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -4
+  },
+  "level_up": {
+   "bus": "UI",
+   "files": [
+    "level_up_1.wav",
+    "level_up_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.0,
+   "volume_db": 0
+  },
+  "low_health_heartbeat": {
+   "bus": "UI",
+   "files": [
+    "low_health_heartbeat_1.wav"
+   ],
+   "loop": true,
+   "pitch_random": 0.0,
+   "volume_db": -4
+  },
+  "night_falls": {
+   "bus": "UI",
+   "files": [
+    "night_falls_1.wav",
+    "night_falls_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.0,
+   "volume_db": -2
+  },
+  "perk_choose": {
+   "bus": "UI",
+   "files": [
+    "perk_choose_1.wav",
+    "perk_choose_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.0,
+   "volume_db": -2
+  },
+  "pickup": {
+   "bus": "SFX",
+   "files": [
+    "pickup_1.wav",
+    "pickup_2.wav",
+    "pickup_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.03,
+   "volume_db": -4
+  },
+  "place_block": {
+   "bus": "SFX",
+   "files": [
+    "place_block_1.wav",
+    "place_block_2.wav",
+    "place_block_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -1
+  },
+  "portal_break": {
+   "bus": "SFX",
+   "files": [
+    "portal_break_1.wav",
+    "portal_break_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.0,
+   "volume_db": 0
+  },
+  "portal_hit": {
+   "bus": "SFX",
+   "files": [
+    "portal_hit_1.wav",
+    "portal_hit_2.wav",
+    "portal_hit_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.04,
+   "volume_db": -1
+  },
+  "portal_hum": {
+   "bus": "SFX",
+   "files": [
+    "portal_hum_1.wav"
+   ],
+   "loop": true,
+   "pitch_random": 0.0,
+   "volume_db": -10
+  },
+  "portal_repair": {
+   "bus": "SFX",
+   "files": [
+    "portal_repair_1.wav",
+    "portal_repair_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.0,
+   "volume_db": -1
+  },
+  "rabbit_squeak": {
+   "bus": "SFX",
+   "files": [
+    "rabbit_squeak_1.wav",
+    "rabbit_squeak_2.wav",
+    "rabbit_squeak_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -6
+  },
+  "repair": {
+   "bus": "SFX",
+   "files": [
+    "repair_1.wav",
+    "repair_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.03,
+   "volume_db": -2
+  },
+  "sleep": {
+   "bus": "UI",
+   "files": [
+    "sleep_1.wav",
+    "sleep_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.0,
+   "volume_db": -4
+  },
+  "spider_attack": {
+   "bus": "SFX",
+   "files": [
+    "spider_attack_1.wav",
+    "spider_attack_2.wav",
+    "spider_attack_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -2
+  },
+  "spider_hiss": {
+   "bus": "SFX",
+   "files": [
+    "spider_hiss_1.wav",
+    "spider_hiss_2.wav",
+    "spider_hiss_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -4
+  },
+  "station_upgrade": {
+   "bus": "UI",
+   "files": [
+    "station_upgrade_1.wav",
+    "station_upgrade_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.0,
+   "volume_db": -1
+  },
+  "step_grass": {
+   "bus": "SFX",
+   "files": [
+    "step_grass_1.wav",
+    "step_grass_2.wav",
+    "step_grass_3.wav",
+    "step_grass_4.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.06,
+   "volume_db": -12
+  },
+  "step_stone": {
+   "bus": "SFX",
+   "files": [
+    "step_stone_1.wav",
+    "step_stone_2.wav",
+    "step_stone_3.wav",
+    "step_stone_4.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.06,
+   "volume_db": -12
+  },
+  "step_wood": {
+   "bus": "SFX",
+   "files": [
+    "step_wood_1.wav",
+    "step_wood_2.wav",
+    "step_wood_3.wav",
+    "step_wood_4.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.06,
+   "volume_db": -12
+  },
+  "swing": {
+   "bus": "SFX",
+   "files": [
+    "swing_1.wav",
+    "swing_2.wav",
+    "swing_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.06,
+   "volume_db": -2
+  },
+  "sword_clang": {
+   "bus": "SFX",
+   "files": [
+    "sword_clang_1.wav",
+    "sword_clang_2.wav",
+    "sword_clang_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.04,
+   "volume_db": -2
+  },
+  "torch_crackle": {
+   "bus": "SFX",
+   "files": [
+    "torch_crackle_1.wav",
+    "torch_crackle_2.wav"
+   ],
+   "loop": true,
+   "pitch_random": 0.0,
+   "volume_db": -14
+  },
+  "ui_click": {
+   "bus": "UI",
+   "files": [
+    "ui_click_1.wav",
+    "ui_click_2.wav",
+    "ui_click_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.03,
+   "volume_db": -6
+  },
+  "ui_close": {
+   "bus": "UI",
+   "files": [
+    "ui_close_1.wav",
+    "ui_close_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.02,
+   "volume_db": -5
+  },
+  "ui_error": {
+   "bus": "UI",
+   "files": [
+    "ui_error_1.wav",
+    "ui_error_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.0,
+   "volume_db": -4
+  },
+  "ui_open": {
+   "bus": "UI",
+   "files": [
+    "ui_open_1.wav",
+    "ui_open_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.02,
+   "volume_db": -5
+  },
+  "water_splash": {
+   "bus": "SFX",
+   "files": [
+    "water_splash_1.wav",
+    "water_splash_2.wav",
+    "water_splash_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -2
+  },
+  "zombie_crumble": {
+   "bus": "SFX",
+   "files": [
+    "zombie_crumble_1.wav",
+    "zombie_crumble_2.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -1
+  },
+  "zombie_groan": {
+   "bus": "SFX",
+   "files": [
+    "zombie_groan_1.wav",
+    "zombie_groan_2.wav",
+    "zombie_groan_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -3
+  },
+  "zombie_hit_wall": {
+   "bus": "SFX",
+   "files": [
+    "zombie_hit_wall_1.wav",
+    "zombie_hit_wall_2.wav",
+    "zombie_hit_wall_3.wav"
+   ],
+   "loop": false,
+   "pitch_random": 0.05,
+   "volume_db": -1
+  }
+ },
+ "version": 1
+}
