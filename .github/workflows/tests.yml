@@ -161,6 +161,9 @@ jobs:
         if: steps.changed.outputs.run == 'true'
         run: |
           pip install --quiet pillow numpy
+          # Скрипты пишут превью в общую папку проекта; на раннере её нет, даём пустую с правом записи.
+          # Превью не проверяются, проверяются только assets/.
+          sudo mkdir -p /mnt/project-files && sudo chown "$USER" /mnt/project-files
           status=0
           for s in tools/art/*_all.py; do
             echo "::group::$s"
