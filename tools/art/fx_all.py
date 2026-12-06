@@ -94,7 +94,7 @@ def build():
     smoke = save_strip("smoke", D.smoke())
     warm = save_strip("glow_warm", D.glow(32, "#ff9a3a"))
     # факел: пламя рисует 1-05 (объект torch), здесь только искры, дым и свет
-    E["torch_fire"] = {"duration": 2.0, "loop": True, "layers": [
+    E["torch_fire"] = {"duration": 1.2, "loop": True, "layers": [
         dict(warm, type="glow", center=[0, -12], flicker=0.18, fps=10),
         parts(ember, frame_mode="life", rate=4, lifetime=[0.4, 0.8], angle=[-105, -75],
               speed=[14, 26], gravity=[0, -10], sway=[5, 4.0], area=[3, 1], offset=[0, -10]),
@@ -102,7 +102,7 @@ def build():
               speed=[10, 16], gravity=[0, -4], sway=[4, 1.6], area=[2, 1], offset=[0, -14])]}
 
     st = save_strip("campfire", D.campfire())
-    E["campfire"] = {"duration": 2.0, "loop": True, "layers": [
+    E["campfire"] = {"duration": 1.2, "loop": True, "layers": [
         dict(warm, type="glow", center=[0, -10], flicker=0.18, fps=10, scale=2),
         anim(st, 12, [-12, -24], loop=True),
         parts(ember, frame_mode="life", rate=7, lifetime=[0.5, 0.9], angle=[-110, -70],
@@ -110,12 +110,12 @@ def build():
         parts(smoke, frame_mode="life", rate=3, lifetime=[1.2, 1.7], angle=[-95, -85],
               speed=[12, 18], gravity=[0, -4], sway=[6, 1.3], area=[4, 1], offset=[0, -22])]}
 
-    E["smoke"] = {"duration": 2.0, "loop": True, "layers": [
-        parts(smoke, frame_mode="life", rate=3.5, lifetime=[1.4, 2.0], angle=[-96, -84],
+    E["smoke"] = {"duration": 1.2, "loop": True, "layers": [
+        parts(smoke, frame_mode="life", rate=3.5, lifetime=[1.4, 1.8], angle=[-96, -84],
               speed=[11, 17], gravity=[6, -3], sway=[5, 1.2], area=[3, 1], blink=0.15)]}
 
     z = save_strip("sleep_z", D.sleep_z())
-    E["sleep_z"] = {"duration": 2.4, "loop": True, "layers": [
+    E["sleep_z"] = {"duration": 1.2, "loop": True, "layers": [
         parts(z, frame_mode="life", rate=1.25, lifetime=[1.6, 1.6], angle=[-70, -70],
               speed=[12, 12], sway=[6, 2.0], area=[0, 0], blink=0.2)]}
 
@@ -141,7 +141,7 @@ def build():
 
     pb = save_strip("portal_bits", D.portal_bits())
     violet = save_strip("glow_portal", D.glow(32, "#9a5aff"))
-    E["portal_sparkles"] = {"duration": 2.0, "loop": True, "layers": [
+    E["portal_sparkles"] = {"duration": 1.2, "loop": True, "layers": [
         dict(violet, type="glow", center=[0, -16], flicker=0.12, fps=6, scale=2),
         parts(pb, frame_mode="random", rate=14, lifetime=[0.7, 1.3], angle=[-120, -60],
               speed=[8, 22], gravity=[0, -8], sway=[8, 2.2], area=[28, 40], blink=0.35)]}
