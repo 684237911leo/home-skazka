@@ -1,0 +1,8 @@
+WB Pixel (wb_pixel*, wb_title*) — пиксельный шрифт игры Worldbound.
+
+Нарисован кодом в tools/art/ui_font.py специально для проекта (латиница,
+кириллица с Ё, цифры, знаки « » — – × ° …).
+
+Лицензия: CC0 1.0 Universal (общественное достояние).
+https://creativecommons.org/publicdomain/zero/1.0/
+Чужие шрифты не использовались.
